@@ -22,10 +22,11 @@ while (!existsSync(join(repo, ".git"))) {
   if (parent === repo) throw new Error("Cannot find the repository root");
   repo = parent;
 }
-let config;
+let groups;
 try {
-  ({ config } = await import("./config.ts"));
+  ({ groups } = await import("./config.ts"));
 } catch (cause) {
+  if (cause.code !== "ERR_UNKNOWN_FILE_EXTENSION") throw cause;
   throw new Error(
     "Cannot load config.ts: this script needs a Node that runs TypeScript files directly (22.18 or newer)",
     { cause },
@@ -64,16 +65,11 @@ const cases = [
   },
 ];
 
-const choices = [
-  ...Object.entries(config.axes).map(([key, options]) => [
-    key,
-    options.map((option) => option.key),
-  ]),
-  ...Object.entries(config.toggles),
-];
-const matrix = choices.reduce(
-  (rows, [key, values]) =>
-    rows.flatMap((row) => values.map((value) => ({ ...row, [key]: value }))),
+const matrix = groups.reduce(
+  (rows, { key, options }) =>
+    rows.flatMap((row) =>
+      options.map(({ value }) => ({ ...row, [key]: value })),
+    ),
   [{}],
 );
 const slug = (value) => String(value).replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -92,6 +88,11 @@ const jobs = matrix.flatMap((params) => {
 });
 const selected = jobs.filter(({ name }) => name.includes(filter));
 if (selected.length === 0) throw new Error(`No captures match: ${filter}`);
+const names = new Set();
+for (const { name } of selected) {
+  if (names.has(name)) throw new Error(`Duplicate screenshot name: ${name}`);
+  names.add(name);
+}
 await mkdir(output, { recursive: true });
 
 // Sign in once; a failed sign-in stops the run rather than retrying into a rate limit.

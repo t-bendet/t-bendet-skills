@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
-import { groups, proto, setProto, syncUrl, useProto } from "./store";
+import { groups } from "./config";
+import { proto, setProto, syncUrl, useChoices } from "./store";
 
 const pill = (active: boolean) =>
   "rounded-full px-2 py-1 hover:bg-fuchsia-800 " +
@@ -17,20 +18,30 @@ function cycle(delta: number) {
 }
 
 export function PrototypeSwitcher() {
-  const state = useProto();
+  return import.meta.env.DEV ? <Switcher /> : null;
+}
+
+function Switcher() {
+  const state = useChoices();
   const { key } = useLocation();
   const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
-    if (!import.meta.env.DEV) return;
     // Links drop the params, and the router writes history after the commit.
     const id = setTimeout(syncUrl, 0);
     return () => clearTimeout(id);
   }, [key]);
 
   useEffect(() => {
-    if (!import.meta.env.DEV) return;
     const onKey = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey
+      )
+        return;
       const target = event.target;
       if (
         target instanceof HTMLElement &&
@@ -47,14 +58,13 @@ export function PrototypeSwitcher() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  if (!import.meta.env.DEV) return null;
-
   if (collapsed) {
     return (
       <button
         data-prototype-switcher
         type="button"
         aria-label="Expand the prototype bar"
+        aria-expanded={false}
         onClick={() => setCollapsed(false)}
         className="fixed right-3 bottom-3 z-[100] rounded-full border-2 border-fuchsia-500 bg-fuchsia-950/95 px-3 py-1.5 font-mono text-xs text-fuchsia-50 shadow-2xl"
       >
@@ -97,6 +107,7 @@ export function PrototypeSwitcher() {
           <button
             type="button"
             aria-label="Collapse the prototype bar"
+            aria-expanded={true}
             onClick={() => setCollapsed(true)}
             className={pill(false)}
           >
@@ -133,8 +144,8 @@ export function PrototypeSwitcher() {
             </div>
           );
         })}
-        {/* extras: add session-specific controls here, such as a last-nav timing
-            readout from state.timings or a /checkout-only thank-you button. */}
+        {/* extras: mount a child component here for session-specific controls.
+            Read useProto().timings inside the child for a navigation readout. */}
       </div>
     </div>
   );

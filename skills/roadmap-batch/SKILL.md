@@ -6,19 +6,20 @@ disable-model-invocation: true
 
 # Roadmap batch
 
-Take roadmap items from intent to merged PRs in one invocation. The **interview** fixes the batch,
+Take roadmap items from intent to reviewed or merged PRs in one invocation. The **interview** fixes the batch,
 each approved item becomes a specced issue, and [batch-tickets](../batch-tickets/SKILL.md) ships the
 queue. The order is fixed: filing depends on the interview, shipping depends on filing.
 
 ## Before you start
 
 The repo's facts live in its guides, per the [guide contract](../../CONTRACT.md). A missing guide or
-name stops the skill: tell the user to run `setup-t-bendet-skills`.
+name stops the skill. Before filing, check the entire workflow, including the shipping guides,
+with `"${CLAUDE_SKILL_DIR}/../../scripts/check-contract.sh" <repo> roadmap-batch`. Direct the
+user to `setup-t-bendet-skills` to fill gaps.
 
 - The issue-tracker guide (`docs/agents/issue-tracker.md`) holds every tracker operation; read its
   **Cloud sessions** section first when `CLAUDE_CODE_REMOTE=true`.
-- The triage-labels guide (`docs/agents/triage-labels.md`) holds the label pair an issue carries:
-  the `ready-for-agent` role's label, plus one type label where the guide lists type labels.
+- Resolve the group guide's label roles to their actual names in `docs/agents/triage-labels.md`.
 - The roadmap group guide (`docs/agents/roadmap-group.md`) names the **roadmap file** candidates
   come from, and holds the parent, slice and closing re-triage templates.
 - The spec template lives in `mattpocock-skills:to-spec`; the issue template and blocking-edge
@@ -32,7 +33,7 @@ Ask all five in one message, each with a recommended answer, and wait. Each answ
 call: ask again for any left blank. A user who **delegates** the choices gets the recommendations,
 printed back as the answers before step 2.
 
-1. **Count**: how many items this batch takes.
+1. **Count**: how many roadmap items this batch takes. Show the parent and any closing issue separately.
 2. **Selection criteria**: independence (no shared files), blast radius, one codebase area, or the
    user's own picks.
 3. **Spec depth** per issue: the full `mattpocock-skills:to-spec` template, or acceptance criteria
@@ -55,41 +56,40 @@ Then present, as numbered lists:
 - **Shared files**: each pair of candidates that touches the same file, which needs a blocking edge
   or an agreed order. The roadmap file is exempt: every slice edits it.
 
-Iterate until the user approves a list and its order. That approval is the permission to file.
+Identify the first slice introducing a new seam, if any, and flag it for review per the group
+guide. Include any parent and closing issue in the proposal. Iterate until the user approves
+the items, order and associated issues. That approval is the permission to file.
 
 ## 3. Spec and file
 
-A batch drawn from one roadmap group files that group's parent first, from the guide, and every
-item as its sub-issue; a batch that takes the group's last items files the closing re-triage last,
-blocked by every other sub-issue.
+Follow **Filing order** in the group guide. Use its **Parent issue**, **Slice issue** and
+**Closing re-triage issue** templates. Reuse an existing parent for a partial group. Leave closing
+re-triage until the batch taking its last items.
 
-For each approved item, in the approved order:
-
-1. **Check for duplicates** across open and closed issues (**List issues** with every state). A
-   match becomes the ticket, reused as is or updated with the user's agreement, and nothing new is
-   filed for it.
-2. **Write the spec** at the chosen depth, keeping the template's own rules: domain vocabulary,
-   the area's ADRs, no file paths or code snippets. Its acceptance criteria end with the guide's
-   standing tail, including the quoted roadmap line the ticket's PR removes, which batch-tickets
-   checks.
-3. **Show the draft** and wait for a yes when the interview chose approval.
-4. **File it** per the issue-tracker guide with that label pair.
-
-Once every issue has a number, **wire the blocking edges** between the shared-file pairs in a second
-pass, blocker first in the approved order; confirm each edge with **List a ticket's blockers**,
-since the open-blocker count lags a new edge. Leave the roadmap line in place: each ticket's own PR
-removes it, so the roadmap tracks what has landed.
-
-Done when every approved item has an issue number, its label pair, and its edges.
+1. Before creating each issue, use **List issues** across all pages and states. Reuse matches,
+   updating them only with the user's agreement. Report closed matches and keep them out of the
+   shipping queue.
+2. Draft at the agreed depth. Use domain vocabulary and the area's ADRs, with no file paths or code
+   snippets. Apply the guide's standing criteria and the review decisions from the proposal.
+   When approval was requested, wait for a yes on each draft before **Create an issue**.
+3. Use **Make an issue a sub-issue of a parent** for the group membership. Once all numbers are
+   known, apply **Blocking** in the agreed order, including shared-file pairs and the guide's
+   closing dependencies. Confirm each edge with **List a ticket's blockers**. Update the parent's
+   list and verify every issue has its intended labels.
 
 ## 4. Hand off
 
-Invoke batch-tickets with the issue numbers in the approved order and the chosen merge policy, then
-print the mapping of roadmap item to issue number so the user can follow the batch.
+Print the mapping of roadmap items to issues. Pass the open slices and any closing issue in
+approved order with the chosen policy to [batch-tickets](../batch-tickets/SKILL.md). Exclude the
+parent and human decision tickets.
+
+Under `open`, the reviewer must land each blocker before its dependents can branch. Hand off
+only the currently unblocked issues. List the rest as deferred with their blockers and the
+numbers to run once those land. Skip invocation when the queue is empty.
 
 ## Do not
 
-- file an issue the user has not approved in step 2, or more issues than the agreed count
+- file an unapproved issue or take more roadmap items than the agreed count
 - fill in an interview answer the user neither gave nor delegated; ask again instead
 - remove roadmap lines at filing time; the ticket's PR does that
 - change the roadmap, other skills, or the guides this skill points at

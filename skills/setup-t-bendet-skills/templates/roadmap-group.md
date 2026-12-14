@@ -14,7 +14,9 @@ Who reads which issue:
   the roadmap file) and the fixed phrase `Merge policy: stop at PR open`.
 
 Tracker operations (sub-issues, blocking edges, labels) are in the
-[issue workflow](issue-tracker.md); the label pair is in [triage labels](triage-labels.md).
+[issue workflow](issue-tracker.md). Resolve label roles from [triage labels](triage-labels.md).
+Use the feature type on the parent and slices when the repo has type labels. Also apply the
+`ready-for-agent` role to slices including closing re-triage and `ready-for-human` to human tickets.
 
 ## Roadmap file
 
@@ -22,7 +24,7 @@ Tracker operations (sub-issues, blocking edges, labels) are in the
 
 ## Parent issue
 
-Title: the group's roadmap heading. Labels: `<FILL: the type label that marks a feature, from triage-labels.md>`.
+Title: the group's roadmap heading.
 
 ```markdown
 ## What to build
@@ -36,14 +38,14 @@ Decisions that shape every slice:
 - Every slice's last acceptance criterion quotes the roadmap item line its PR removes and names
   any roadmap fact the change makes false; the PR edits the roadmap file.
 - <FILL: the test every slice ships, e.g. its own E2E, named in its criteria.>
-- The first slice that introduces a new seam carries `Merge policy: stop at PR open`; every other
-  slice merges on green.
+- The first slice that introduces a new seam carries `Merge policy: stop at PR open`; other slices
+  follow the batch policy.
 - The closing re-triage is the last sub-issue, blocked by every other slice; its PR closes this
   issue and carries `Merge policy: stop at PR open`.
 
 ## Slices
 
-- [ ] <Human ticket, first, labelled `ready-for-human`, or "done" with its link>
+- [ ] <Human ticket, first, or "done" with its link>
 - [ ] #<n> <slice title> (blocked by #<n>)
 - [ ] #<n> Group <N>: closing re-triage of the roadmap (blocked by every slice above; its PR closes
       this issue)
@@ -59,16 +61,14 @@ them.
 
 ## Slice issue
 
-A sub-issue of the parent, labels `<FILL: the type label that marks a feature, from triage-labels.md>` and `ready-for-agent`, blocking edges
-native. The body is the `mattpocock-skills:to-tickets` issue template; its acceptance criteria end
-with the standing tail. Domain vocabulary, no file paths or snippets, as that skill says.
+A sub-issue of the parent with blocking edges per the issue workflow. The body is the `mattpocock-skills:to-tickets` issue template; its acceptance criteria end
+with the standing tail. For the first slice introducing a new seam, insert the standalone line
+`Merge policy: stop at PR open` above the acceptance criteria. Omit it on other slices.
 
 ```markdown
 **What to build:** <the end-to-end behaviour, from the user's side>
 
 **Blocked by:** <#n, or "nothing">
-
-<Merge policy: stop at PR open — only on the slice that opens a new seam>
 
 - [ ] <criterion>
 - [ ] <FILL: the standing test criterion, matching the parent's bullet>
@@ -81,8 +81,8 @@ criterion, and the re-triage's first checklist item is the backstop.
 
 ## Closing re-triage issue
 
-Title: `Group <N>: closing re-triage of the roadmap`. Labels `<FILL: the type label that marks a feature, from triage-labels.md>` and
-`ready-for-agent`. Blocked by every other sub-issue of the group.
+Title: `Group <N>: closing re-triage of the roadmap`.
+Blocked by every other sub-issue of the group.
 
 ```markdown
 **What to build:** the roadmap edit that closes group <N>. The group block comes out, every
@@ -92,7 +92,9 @@ The roadmap's "Closing re-triage" checklist is the acceptance criteria, copied b
 
 **Blocked by:** every other sub-issue of the group.
 
-Merge policy: stop at PR open; the order of the remaining groups is reviewed by hand.
+Merge policy: stop at PR open
+
+Review the order of the remaining groups by hand.
 
 - [ ] <the roadmap's "Closing re-triage" checklist, one item per line>
 ```
@@ -101,9 +103,9 @@ The checklist is copied, not linked, so the ticket stands alone when its turn co
 
 ## Filing order
 
-1. Parent first, with the human ticket as its first sub-issue when the group has one.
+1. Create or reuse the parent first, with the human ticket as its first sub-issue when the group has one.
 2. Slices as sub-issues, blockers before the slices they block.
-3. The re-triage last, blocked by every slice.
+3. When the last items are taken, file the re-triage last, blocked by every slice.
 4. Blocking edges in a second pass, once every issue has a number.
 
 Done when every slice body ends with its quoted roadmap line, the re-triage and any new-seam slice

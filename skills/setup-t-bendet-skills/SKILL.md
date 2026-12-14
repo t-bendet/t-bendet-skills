@@ -13,16 +13,17 @@ supplying only what the repo cannot show.
 
 ## 1. Explore
 
-- Run `mattpocock-skills:setup-matt-pocock-skills` first when `docs/agents/issue-tracker.md` is
-  absent and a tracker skill is wanted: it is user-invoked, so ask the user to run it, and stop
-  until that guide exists. `prototype-harness` alone needs no tracker guide.
-- Ask which of the three skills this repo will use **now**; the contract's **Guides** section says
-  which guides each needs. A skill wanted later is left out, and a later run of this skill adds it.
+- Ask which skills this repo will use now. Include `batch-tickets` whenever the user chooses
+  `roadmap-batch`. A later setup run can add another skill.
+- For tracker work, check for `docs/agents/issue-tracker.md` and, for roadmap work,
+  `docs/agents/triage-labels.md`. If either needed guide is absent, ask the user to run the
+  user-invoked `mattpocock-skills:setup-matt-pocock-skills` and wait for those guides.
 - `prototype-harness` has a stack prerequisite: the client's manifest shows React, Vite, React
   Router 7 with a root `middleware`, TanStack Query, an axios instance and Tailwind. Name what is
-  missing and leave the skill out.
-- Run [check-contract.sh](../../scripts/check-contract.sh) as `check-contract.sh <repo> <skills>`,
-  naming only the chosen skills. Its `MISSING` lines are the gap list.
+  missing and leave the skill out. Stop if no skills remain.
+- Run [check-contract.sh](../../scripts/check-contract.sh) using
+  `"${CLAUDE_SKILL_DIR}/../../scripts/check-contract.sh" <repo> <skills...>`.
+  Pass each selected skill separately. Use both `MISSING` and `UNFILLED` lines as the gap list.
 - Gather evidence for each gap, by skill:
 
   | Skill             | Evidence                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -31,13 +32,16 @@ supplying only what the repo cannot show.
   | roadmap-batch     | An existing roadmap or backlog file. The type labels in `docs/agents/triage-labels.md` and the tracker (`gh label list`), and which one marks a feature.                                                                                                                                                                                                                                                             |
   | prototype-harness | The client's root layout, API-client and router files, where the query client is created, each feature's query keys, anything that bypasses the axios instance (a mock mode), the dev origin and how to start the API and client, `.gitignore`, a package that depends on `@playwright/test`, and a sign-in request with its seeded user fixture. Record an absent one as absent, with what a prototype branch adds. |
 
+For tracker work only
+
 - **Merge settings**:
   `gh api repos/<owner>/<repo> --jq '{allow_auto_merge, allow_squash_merge, allow_merge_commit, allow_rebase_merge, delete_branch_on_merge}'`.
   **Required checks**:
   `gh api repos/<owner>/<repo>/branches/<base>/protection --jq .required_status_checks.contexts`
   and `gh api repos/<owner>/<repo>/rules/branches/<base>`. A 404, or a 403 on a private repo whose
-  plan has no protection, means the base branch has no required checks: **Merge a PR** takes the
-  direct form.
+  plan has no protection, needs confirmation against the rules. Only choose auto-merge when
+  the repo allows it and protection enforces every required job in **CI coverage**. Otherwise
+  use the direct form after green.
 - **No CI workflow on the base branch** stops a tracker skill: `gh pr checks` exits 1 with "no
   checks reported" on every PR, so nothing can go green. Tell the user, and offer a one-job
   workflow that runs the local checks on pull requests and on pushes to the base branch.
@@ -45,8 +49,7 @@ supplying only what the repo cannot show.
   into a question: a rule confining an agent to listed files (a ticket brief lists none), a rule
   or deny on force-pushing (a deferred ticket's retry pushes with `--force-with-lease`), a rule
   that agents never commit or merge.
-- List the labels the guides name that the tracker lacks: the two triage roles, and the feature
-  type label.
+- For roadmap work, check the tracker for the two triage labels and any feature type label.
 
 Done when every gap has either evidence or a question for the user.
 
@@ -65,7 +68,7 @@ A user who delegates the answers gets your recommendations, printed back as the 
 
 ## 3. Draft and confirm
 
-Draft each missing guide from its template in [templates/](templates/), replacing every
+Draft each missing guide from [templates/](templates/) under `${CLAUDE_SKILL_DIR}`, replacing every
 `<FILL: ...>` marker with the repo's fact and leaving the other `<...>` placeholders, which belong
 to the issue templates and commands. A FILL the repo has no fact for (no formatter, no
 documentation check, no protection, no sign-in) is deleted with its line, or replaced by one
@@ -93,23 +96,24 @@ Show the drafts and let the user edit before writing.
 Write the guides. Create the labels the user agreed to (`gh label create <name>`). Add the harness
 output folder to `.gitignore` when it is not ignored.
 
-Then point at each new guide from the repo's agent **entrypoint**: `AGENTS.md`, or `CLAUDE.md`
+Then link each required guide, including any existing ones, from the repo's agent **entrypoint**: `AGENTS.md`, or `CLAUDE.md`
 where that is the only one. A `CLAUDE.md` that only imports `AGENTS.md` makes `AGENTS.md` the
 entrypoint; when the `mattpocock-skills` setup left its `## Agent skills` block in such a
-`CLAUDE.md`, offer to move it so both blocks sit in one file. Add the rows to the entrypoint's
+`CLAUDE.md`, offer to move it so both blocks sit in one file. Add only the applicable rows to the entrypoint's
 task-guide table, creating the table when it has none, each worded by when to read it:
 
 ```markdown
 | Before working on…                         | Read                                                        |
 | ------------------------------------------ | ----------------------------------------------------------- |
 | Issues, branches, commits, PRs, or merging | [Issue workflow](docs/agents/issue-tracker.md)              |
+| Triage roles and issue types              | [Triage labels](docs/agents/triage-labels.md)               |
 | Check selection or build failures          | [Verification guide](docs/agents/verification.md)           |
 | Roadmap groups: parents, slices            | [Roadmap group guide](docs/agents/roadmap-group.md)         |
 | What to build next                         | [Roadmap](<the roadmap file>)                               |
 | UI or loading prototypes                   | [Prototype harness guide](docs/agents/prototype-harness.md) |
 ```
 
-Done when `check-contract.sh <repo> <skills>` prints `contract satisfied`: every required name is
+Rerun the command from step 1. Finish when it prints `contract satisfied`: every required name is
 present, every guide is reachable from the entrypoint, and no `<FILL:` marker is left.
 
 ## 5. Report

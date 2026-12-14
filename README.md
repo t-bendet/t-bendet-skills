@@ -50,8 +50,9 @@ marketplace at the same scope. Installed skills are named `t-bendet-skills:<name
    ```
 
    Name the skills the repo uses after the path, as in
-   `scripts/check-contract.sh /path/to/repo batch-tickets roadmap-batch`; with none named it checks
-   all three.
+   `scripts/check-contract.sh /path/to/repo roadmap-batch`. Roadmap work includes the
+   `batch-tickets` prerequisites. With none named it checks all three. The checker uses Bash and
+   awk and runs from any working directory when called by path.
 
 Without the plugin system, clone the repo and symlink each skill folder into the repo's skills
 directory:
@@ -62,6 +63,12 @@ ln -s /path/to/t-bendet-skills/skills/batch-tickets .claude/skills/batch-tickets
 
 Symlink, do not copy: the skills link to `CONTRACT.md` and `scripts/` two levels above their own
 folder, which resolves through a symlink and breaks in a copy.
+
+## Development
+
+Run `node --test tests/*.test.mjs` with Node 22.18 or newer. The tests build temporary
+consumer repos from the setup templates and run the checker. No tracker access or package
+installation is needed.
 
 ## License
 

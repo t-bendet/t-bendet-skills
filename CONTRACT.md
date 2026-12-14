@@ -22,8 +22,14 @@ All paths are relative to the consuming repo's root.
 | the roadmap file                   | `setup-t-bendet-skills`              | roadmap-batch                |
 | `docs/agents/prototype-harness.md` | `setup-t-bendet-skills`              | prototype-harness            |
 
-A repo needs only the guides of the skills it uses: `prototype-harness` needs the last row alone;
-`batch-tickets` without roadmap groups needs the issue-tracker and verification guides.
+`prototype-harness` stands alone. `batch-tickets` needs the tracker and verification guides, plus
+the group guide for tickets quoting a roadmap line. `roadmap-batch` hands its issues to
+`batch-tickets`, so requesting it includes the shipping guides and operations.
+
+Run `scripts/check-contract.sh <repo> [skill...]` from the plugin root. With no skills it checks
+all three. Exit 0 means satisfied, 1 means gaps and 2 means invalid arguments. Keep the checker
+beside [its guide rules](scripts/check-contract.awk). Sections and operations are read outside
+fenced examples. Issue templates and `<FILL:` markers count inside fences too.
 
 ## Required names
 
@@ -32,16 +38,22 @@ in a sentence, or a bullet under `## Cloud sessions`, does not count. Sections a
 
 ### `docs/agents/issue-tracker.md`
 
-Operations:
+Shipping operations
 
-- **Create an issue**, **Read an issue**, **List issues**, **Comment on an issue**
-- **Make an issue a sub-issue of a parent**, **List a parent's sub-issues**
-- **Blocking**, **List a ticket's blockers**, **Count open blockers**
+- **Read an issue**, **List issues**, **Comment on an issue**
+- **List a parent's sub-issues**, **List a ticket's blockers**, **Count open blockers**
 - **Watch CI**
-- **Merge a PR**: either an auto-merge form, issued before the checks finish, or a direct form,
-  issued only once they are green.
+- **Merge a PR**: either an auto-merge form, issued before the checks finish when protection
+  enforces every required job, or a direct form issued only once they are green.
 
-Sections:
+Roadmap filing also needs **Create an issue**, **Make an issue a sub-issue of a parent** and
+**Blocking**. List operations cover every page. The blocker list is authoritative when a summary
+count has yet to catch up.
+
+GitHub PR operations have defaults in `batch-tickets`. Use **Open a PR**, **Read PR state** and
+**Delete a branch** for overrides in other environments.
+
+Sections
 
 - `## Branching`, the guide's last section: the base branch, a `Branch name:` paragraph, a
   `Commit subjects` paragraph, and the keyword that closes an issue from a PR. All four are the
@@ -64,7 +76,7 @@ lists them here too, one of which marks a feature. Every label named exists in t
 
 ### `docs/agents/roadmap-group.md`
 
-- `## Roadmap file`: the path of the roadmap.
+- `## Roadmap file`: the repo-relative `.md` path of the roadmap in backticks.
 - `## Parent issue`, `## Slice issue`, `## Closing re-triage issue`: the issue templates.
 - `## Filing order`
 
@@ -75,7 +87,7 @@ criterion **quotes the roadmap line** its PR removes, and a ticket to be reviewe
 ### The roadmap file
 
 - `## How the roadmap is worked`, naming for each kind of open decision the skill that settles it,
-  and holding the **Closing re-triage** checklist.
+  and holding the **Closing re-triage** checklist as checkboxes or numbered items.
 - Numbered groups, lowest first. A group with an open decision carries a line starting
   `Human first:`; the line is removed or marked resolved when the decision lands.
 - `## Parked`: items no batch may take.

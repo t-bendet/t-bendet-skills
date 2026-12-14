@@ -1,84 +1,75 @@
 import { useSyncExternalStore } from "react";
-import { config, storageKey } from "./config";
+import { groups, storageKey, type Choices } from "./config";
 
-type Axes = typeof config.axes;
-type Toggles = typeof config.toggles;
-export type Choices = {
-  -readonly [K in keyof Axes]: Axes[K][number]["key"];
-} & {
-  -readonly [K in keyof Toggles]: Toggles[K][number];
-};
-type ChoiceKey = keyof Choices;
-type ChoiceValue = Choices[ChoiceKey];
+export { groups, type Choices };
+
 type Timings = { wait?: number | undefined; total?: number | undefined };
 type State = Choices & { timings: Timings };
-type Option = { value: ChoiceValue; name: string };
-type Group = { key: ChoiceKey; options: [Option, ...Option[]] };
-
-export const groups = [
-  ...Object.entries(config.axes).map(([key, options]) => ({
-    key,
-    options: options.map(({ key: value, name }) => ({ value, name })),
-  })),
-  ...Object.entries(config.toggles).map(([key, values]) => ({
-    key,
-    options: values.map((value) => ({ value, name: String(value) })),
-  })),
-] as [Group, ...Group[]];
+const active = import.meta.env.DEV && typeof window !== "undefined";
 
 const defaults = Object.fromEntries(
   groups.map(({ key, options }) => [key, options[0].value]),
 ) as Choices;
 
-function parseChoices(read: (key: ChoiceKey) => unknown): Partial<Choices> {
+function parseChoices(read: (key: keyof Choices) => unknown): Partial<Choices> {
   return Object.fromEntries(
     groups.flatMap(({ key, options }) => {
       const value = read(key);
-      const option = options.find((option) => String(option.value) === value);
+      if (value == null) return [];
+      const option = options.find(
+        (option) => String(option.value) === String(value),
+      );
       return option ? [[key, option.value]] : [];
     }),
   );
 }
 
-function initial(): State {
-  if (typeof window === "undefined") return { ...defaults, timings: {} };
-  let stored: Partial<Choices> = {};
+function sessionChoices(): Partial<Choices> {
   try {
     const saved: unknown = JSON.parse(
       sessionStorage.getItem(storageKey) ?? "{}",
     );
-    const record: Record<string, unknown> =
-      typeof saved === "object" && saved !== null ? { ...saved } : {};
-    stored = parseChoices((key) => String(record[key]));
+    if (saved && typeof saved === "object") {
+      const record: Record<string, unknown> = { ...saved };
+      return parseChoices((key) => record[key]);
+    }
   } catch {
     // A stale or unavailable session must not prevent the prototype from opening.
   }
-  const params = new URLSearchParams(window.location.search);
-  const fromUrl = parseChoices((key) => params.get(key));
-  return { ...defaults, ...stored, ...fromUrl, timings: {} };
+  return {};
 }
 
-let state = initial();
+function initialChoices() {
+  if (!active) return defaults;
+  const params = new URLSearchParams(window.location.search);
+  return {
+    ...defaults,
+    ...sessionChoices(),
+    ...parseChoices((key) => params.get(key)),
+  };
+}
+
+const server: State = { ...defaults, timings: {} };
+let choices = initialChoices();
+let state: State = { ...choices, timings: {} };
 const listeners = new Set<() => void>();
 
 function persist() {
-  if (typeof window === "undefined") return;
   try {
-    const choices = Object.fromEntries(
-      groups.map(({ key }) => [key, state[key]]),
-    );
     sessionStorage.setItem(storageKey, JSON.stringify(choices));
   } catch {
     // URL choices still work when browser storage is unavailable.
   }
 }
-persist();
+
+if (active) persist();
 
 export const proto = () => state;
 
 export function syncUrl() {
+  if (!active) return;
   const url = new URL(window.location.href);
-  for (const { key } of groups) url.searchParams.set(key, String(state[key]));
+  for (const { key } of groups) url.searchParams.set(key, String(choices[key]));
   if (url.href !== window.location.href) {
     // Keep React Router's location key and history index without rerunning loaders.
     window.history.replaceState(window.history.state, "", url);
@@ -86,14 +77,20 @@ export function syncUrl() {
 }
 
 export function setProto(patch: Partial<Choices>) {
-  state = { ...state, ...patch };
+  if (!active) return;
+  choices = { ...choices, ...parseChoices((key) => patch[key]) };
   persist();
   syncUrl();
-  listeners.forEach((listener) => listener());
+  publish({ ...choices, timings: state.timings });
 }
 
 export function setTimings(timings: Timings) {
-  state = { ...state, timings };
+  if (!active) return;
+  publish({ ...choices, timings });
+}
+
+function publish(next: State) {
+  state = next;
   listeners.forEach((listener) => listener());
 }
 
@@ -102,4 +99,11 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-export const useProto = () => useSyncExternalStore(subscribe, proto);
+export const useChoices = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => choices,
+    () => defaults,
+  );
+export const useProto = () =>
+  useSyncExternalStore(subscribe, proto, () => server);

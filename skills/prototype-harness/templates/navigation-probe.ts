@@ -49,6 +49,7 @@ export const probeAfterUser =
     if (
       "cache" in state &&
       state.cache === "cold" &&
+      typeof window !== "undefined" &&
       pathname !== window.location.pathname
     ) {
       for (const queryKey of destinationKeys(pathname)) {

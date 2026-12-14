@@ -1,12 +1,13 @@
 ---
 name: batch-tickets
+argument-hint: "<label | range | parent | issue numbers> [merge | open]"
 description: Work a queue of tracker tickets end to end, one at a time — branch, delegate to a subagent, verify, commit, PR, merge, delete branches — then hand back a report. Use when the user wants a batch of issues shipped unattended, e.g. "/batch-tickets ready-for-agent" or "work tickets 105-130".
 ---
 
 # Batch tickets
 
-Ship a queue of issues unattended. **Strictly sequential**: each ticket lands, is parked as deferred, or
-fails before the next one branches. Only one implementer uses the working tree at a time; concurrent
+Ship a queue of issues unattended. **Strictly sequential**: each ticket lands, stays open for review,
+is deferred or fails before the next one branches. Only one implementer uses the working tree at a time; concurrent
 remote changes can still require conflict resolution.
 
 **Keep your own context lean** so a long queue finishes in one session. Your reads are: each issue
@@ -21,48 +22,59 @@ ticket **deferred**, and the queue moves on.
 
 ## Before you start
 
-The repo's facts live in its guides, per the [guide contract](../../CONTRACT.md): the issue-tracker guide (`docs/agents/issue-tracker.md`) holds ticket operations and **Branching**, which names the base branch written `<base>` below and the branch-name, commit-subject and closing-keyword forms; the verification guide (`docs/agents/verification.md`) holds **Local checks** and **CI coverage**. A missing guide or name stops the batch: tell the user to run `setup-t-bendet-skills`. The `gh` commands below are the GitHub form; on another tracker, or in a cloud session (`CLAUDE_CODE_REMOTE=true`, read the issue-tracker guide's **Cloud sessions** first), use the guide's operation of the same name.
+Start only when the user asked to ship a specific queue, directly or through an approved
+roadmap handoff. A request to inspect issues does not authorize shipping.
 
-1. **Confirm the queue and the merge policy.** Resolve `$ARGUMENTS` into a concrete list of numbers and titles, and print it for the user:
-   - a label (`ready-for-agent`) → `gh issue list --state open --label <label> --json number,title`
-   - a range (`105-130`) → `gh issue list --state open --json number,title` filtered to that range.
-     A range regularly contains closed or non-existent numbers; only work open ones and say which you dropped.
-   - a parent issue (a number whose issue lists sub-issues) → its open sub-issues, read with
-     **List a parent's sub-issues** in the issue-tracker guide; the parent itself is not a ticket.
-   - bare numbers → use them as given.
-     Order the list ascending unless the user gave an order; a parent's sub-issues are ordered by
-     their blocking edges instead, blocker first and ascending among ties, read with **List a
-     ticket's blockers** in the issue-tracker guide. Do not ask for approval of the list — print it
-     and proceed.
-     The **merge policy** is `merge` unless the arguments say `open` (or "stop at PR open"): `merge`
-     lands each PR with the guide's **Merge a PR**, as in _Land_; `open` leaves every PR open for a human.
-     Under `merge`, a ticket whose body carries `Merge policy: stop at PR open` (the
-     roadmap group guide, `docs/agents/roadmap-group.md`, puts it on a group's closing
-     re-triage and on the first slice that introduces a new seam) is the exception: its PR is left open for review,
-     and the tickets it blocks are **deferred** until that review lands.
-     Under `open` each ticket must be unblocked by every other ticket in the queue (check with
-     **Count open blockers** in the issue-tracker guide), because a blocked ticket would branch from
-     a `<base>` that lacks its blocker's change. Abort the batch if one is.
-2. **Check the tree is clean and `<base>` is current**: `git switch <base> && git pull`. Abort the whole
-   batch if the tree is dirty; that is the user's uncommitted work.
-3. **Announce the gate**: identify the applicable local checks and required CI jobs from the verification guide, and whether a push to `<base>` runs CI (its **CI coverage** says). Local checks do not replace the CI jobs that have no local equivalent.
+Use the [guide contract](../../CONTRACT.md) to find the needed sections under `docs/agents/`.
+`issue-tracker.md` supplies operations and **Branching** (base branch `<base>`, branch names,
+commit subjects and closing keyword). `verification.md` supplies **Local checks** and **CI coverage**.
+A missing required guide or name stops the batch. Point the user to `setup-t-bendet-skills`.
+Use the named operations throughout, including **Cloud sessions** overrides when
+`CLAUDE_CODE_REMOTE=true`. Commands here are GitHub defaults.
+
+### Select the queue
+
+Resolve `$ARGUMENTS` using **List issues** across every page. For a label, take only open issues with that label.
+For a range, keep only open issues in range and report the dropped numbers. For a parent, take
+**List a parent's sub-issues** (open children only). Use explicit issue numbers as given.
+Preserve a supplied order, otherwise sort ascending. For a parent, order blockers first with
+ascending ties. Use **List a ticket's blockers** to resolve dependencies for every queue type.
+
+The policy defaults to `merge`. With `open` or "stop at PR open", leave every PR for review.
+Abort an `open` batch with an edge inside the queue before branching. Report the dependent
+tickets and their blockers. Under either policy, a ticket carrying
+`Merge policy: stop at PR open` follows the open path in Land.
+
+Print the numbers, titles, policy and verification gate without another approval round. Name
+the local checks, required CI jobs and whether base pushes run CI. Stop on an empty queue.
+
+### Prepare the workspace
+
+Check `git status --porcelain` before switching. Abort on any uncommitted work, including
+untracked files. **Refresh base** means `git switch <base> && git pull --ff-only`. Stop the
+batch if this fails. Never push to base or bypass branch protection.
+
+Create `/tmp/batch-<first ticket>.md` with the repo, queue and policy. On resume, read it first,
+confirm it matches this batch and reconcile recorded outcomes with the tracker. Skip completed
+tickets. Use a fresh file for a different run and report its path. Never overwrite a prior run.
 
 ## Per-ticket loop
 
-For each issue number `N`, in order:
-
 ### 1. Read
 
-Read the issue body and comments now, not up front, using **Read an issue** in the issue-tracker guide; `gh issue view N --comments` alone may omit the body off a TTY. Extract the ask, acceptance criteria, and decisions. A ticket whose **premise** is wrong (what it asks for already exists, or cannot exist as written) still goes to the implementer, with the brief saying so; the report records the correction. A ticket blocked by a deferred ticket is deferred too.
+For each issue `N`, recheck open blockers before branching. Use **Count open blockers** for a
+summary and **List a ticket's blockers** for the current states, including recently filed edges.
+Defer if any blocker remains open, including a failed or review-only ticket.
+
+Use **Read an issue** for the body and comments now. `gh issue view N --comments` alone can omit
+the body off a TTY. Extract the ask, criteria and decisions. Flag a mistaken premise in the brief
+and record the implementer's correction.
 
 ### 2. Branch
 
-```bash
-git switch <base> && git pull
-git switch -c <branch>
-```
-
-Name `<branch>` per **Branching**.
+Refresh base. Create the branch named by **Branching** with `git switch -c <branch>`. If it
+already exists locally or remotely, defer for reconciliation unless resuming that ticket's
+recorded work.
 
 ### 3. Delegate
 
@@ -98,11 +110,9 @@ ticket needs slicing, and the batch moves on. _Blocked_ makes it **deferred**.
 Run the checks selected from the verification guide, reading `git diff --stat` and the tail of each
 check's output. Record commands and results.
 
-**Roadmap slice check.** A ticket whose acceptance criteria quote a roadmap line (every sub-issue of
-a roadmap group carries one, per the roadmap group guide) must show the roadmap file that guide
-names in `git diff --stat`. If it does not, the
-criterion is unmet: treat it as a failed check and give the fixer the quoted criterion. The group's
-closing re-triage ticket satisfies this by construction.
+**Roadmap slice check.** When a criterion quotes a roadmap line, read **Roadmap file** in
+`docs/agents/roadmap-group.md`. Require that path in the changed files. If absent, give the fixer
+the quoted criterion as a failed check. Closing re-triage follows its own copied checklist.
 
 **On failure**: spawn one fresh fixer subagent with the failing command and the tail of its output
 pasted in, under the same brief rules as the implementer, and re-run the check on its report. Do
@@ -115,77 +125,76 @@ move on to the next ticket. Never merge red.
 Use the `mattpocock-skills:pr` skill when preparing the PR body, written from the implementer's
 report and `git diff --stat`, not from the diff. Follow attribution rules only when supplied by the session or repository.
 
-```bash
-git add <the paths the implementer reported>   # never `git add -A` — unrelated untracked files exist
-git commit   # subject per **Branching**; body ends with its closing keyword and N
-git push -u origin <branch>
-gh pr create --base <base> --title "<commit subject>" --body-file <prepared-body-file>
-<merge command>   # **Merge a PR** in the issue-tracker guide; merge policy `merge` only
-gh pr checks <pr> --watch
-gh pr view <pr> --json state --jq .state   # repeat until MERGED
-git switch <base> && git pull
-git branch -D <branch>   # skip when the merge command already deleted it
-git fetch --prune   # clears the tracking ref of a remote branch deleted on merge
-```
+Stage only paths the implementer and fixer reported. Commit per **Branching**, including the
+closing keyword and `N`. Push with `git push -u origin <branch>`. **Open a PR** with
+`gh pr create --base <base> --title "<commit subject>" --body-file <prepared-body-file>`.
+Record the pushed head SHA. For an existing PR skip submission and start at **Read PR state**.
 
-The guide's **Merge a PR** is one of two forms. An auto-merge form is issued before the watch, as
-above. A direct form is issued only after the watch exits green, so swap those two lines; its
-`--delete-branch` also switches to `<base>` and deletes the local branch. A merge issued on checks
-nobody watched is merging red. A watch that exits 1 with "no checks reported" a few seconds after
-the PR opens is early, not red: watch again.
+**Read PR state** with `gh pr view <pr> --json state,mergeStateStatus,headRefOid,mergeCommit`.
+If already merged, go to shipped cleanup. A PR closed without merging is a miss. If the head
+differs from the recorded SHA, defer for fresh verification. For an open PR follow the table
+below, skipping any merge request already pending.
 
-Touch local branches only once the state is `MERGED`: deleting the head branch of an open PR closes
-it. When pushes to `<base>` run CI, watch that run in the background (**Watch CI** in the issue-tracker guide, on `<base>`) and start the next ticket. Before the next PR's
-merge, confirm that watch exited green.
+Use **Watch CI** on the PR head and check every required job in **CI coverage**. If checks
+have yet to register, look up runs for that SHA and retry discovery once. Defer if the required
+runs are still missing. A failed check is a miss under every policy. Before enabling any merge,
+confirm the previous base run passed.
 
-Under `open`, skip auto-merge and stop after the checks: record the PR link and its check result,
-`git switch <base> && git pull`, and leave the branch for the reviewer. A red check is a miss under
-either policy.
+| Policy and guide form | Order |
+| --- | --- |
+| Open or ticket marked for review | Watch CI. On green, keep the PR and branch, record **open** in step 6 and end this ticket. |
+| Merge, direct | Watch CI. Only after green, use **Merge a PR**. |
+| Merge, auto | Enable **Merge a PR** before the watch only when protection gates every required job. Watch CI. |
+
+If auto-merge cannot enforce every required job, wait for green before requesting the merge.
+For merge requests, pin the head SHA and **Read PR state** again after the watch and merge
+request. Watch an active run to completion. A conflict is a miss.
+If review, branch updates or a merge queue still stand between the PR and `MERGED`, defer with
+that condition. Never poll indefinitely. Disable any pending auto-merge before leaving a red or
+unverified PR unattended.
+
+**Shipped cleanup** applies only to `MERGED`. Refresh base, then **Delete a branch** per the
+guide. If the remote branch remains, use `git push origin --delete <branch>` where permitted.
+Remove the ticket's local branch with `git branch -D <branch>` if still present and run
+`git fetch --prune`. Never delete an open PR's branch. When base pushes run CI, start **Watch CI**
+for the merged commit in the background. A red base run stops the batch.
 
 ### 6. Record
 
-Append one row to the running report file (create `/tmp/batch-<first ticket>.md` at the start of
-the batch): ticket, title, outcome (**shipped**, **open** under the `open` policy, **failed**, or
-**deferred**), PR link, one-line summary of the change. The file, not your context, is the record:
-a compaction mid-batch or a resumed session reads it back.
+Record one row per ticket in the running report with number, title, outcome (**shipped**,
+**open**, **failed** or **deferred**), branch, head SHA, PR link, change summary and any resume condition.
+Update that row on retry. Return to a clean base before starting another ticket.
 
 ## Handling a miss
 
-Do not stop the batch. For the failed ticket:
-
-- commit and push the ticket's files to preserve the failed attempt, then leave a draft PR open (create it if needed), titled with a `[WIP]` prefix
-- `gh issue comment N` with what failed and the verification output tail
-- `git switch <base> && git pull` so the next ticket starts clean
-- record it as **failed** with the reason, and continue
-
-The only reasons to abort the whole batch: the working tree was dirty at the start, `<base>` will not
-pull cleanly, a `<base>` run goes red, a ticket is blocked by another in the queue under the `open`
-policy, or three tickets in a row fail verification (something systemic is broken).
+Preserve changed work on the ticket branch. For unsubmitted work, commit and push only the ticket
+files and **Open a PR** as a draft (`--draft`) using `Part of #N` in place of a closing keyword.
+Convert an existing open PR to draft. Give drafts a `[WIP]` title and remove closing language
+from the PR body. Leave closed PRs closed. Skip creation if there is no change to preserve.
+**Comment on an issue** with the failure and verification tail. Record **failed** and continue.
+Three consecutive verification failures stop the batch.
 
 ## Handling a deferred ticket
 
-A ticket blocked on a bounded external wait is parked, not waited on:
+Preserve any edits on the ticket branch with a commit and push. Record **deferred** with the
+resume condition, such as an open blocker, release window, review or upstream run. Keep the
+implementer's report for unfinished work.
 
-- if the implementer changed files, commit them to the ticket branch and push it (the retry's
-  rebase then pushes with `--force-with-lease`)
-- record the ticket as **deferred** with its resume condition (the date a release-age window
-  opens, the PR whose review it waits on, the upstream run)
-- `git switch <base> && git pull`, and continue with the next ticket
-
-When the rest of the queue is done, retry each deferred ticket **once**, in queue order. If its
-resume condition holds, `git switch <branch> && git rebase <base>` (or branch fresh when nothing was
-committed), delegate again with the earlier report pasted in, and run Verify and Land. If it still
-does not hold, it stays **deferred** in the final report.
+After the queue, revisit deferred tickets **once**, in order. Leave unmet conditions deferred.
+For an existing PR, resume Land at **Read PR state**.
+For a ticket that never branched, start at Read. For unfinished implementation, refresh base,
+switch to the recorded branch and rebase it onto `<base>`. On conflict, abort the rebase and
+report a miss. Otherwise delegate with the prior report, verify and land, pushing rebased work
+with `--force-with-lease`. If blocked again, keep the new condition in the final report.
 
 ## Final report
 
-After the deferred retries, under `merge` and once the last `<base>` run is green, run the
-verification guide's **After a merge** check once, when the guide has one. Then print the running report file as a markdown table — ticket, title, outcome (shipped / open / failed /
-deferred), PR link, note — followed by:
+If anything shipped, confirm the last applicable base run is green. Run **After a merge** once
+if the verification guide defines it. Print the running report as a markdown table followed by:
 
-- what landed on `<base>`, as a short list of squashed commits, or under `open` the PRs waiting for review
+- what landed on `<base>`, as a short list of commits, and any PRs waiting for review
 - the after-merge check result, or that the repo defines none
-- every failed ticket with its open PR link and what a human needs to do
+- every failed ticket with its PR link if any and what a human needs to do
 - every deferred ticket with its resume condition
 - any ticket whose scope you narrowed, and what you left out
 - **premise corrections**: any ticket that asked for something that already existed or could not
