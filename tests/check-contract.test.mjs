@@ -16,35 +16,47 @@ const templates = resolve(
   import.meta.dirname,
   "../skills/setup-t-bendet-skills/templates",
 );
+const tracker = "docs/agents/issue-tracker.md";
+const labels = "docs/agents/triage-labels.md";
+const verification = "docs/agents/verification.md";
+const group = "docs/agents/roadmap-group.md";
+const harness = "docs/agents/prototype-harness.md";
+const roadmap = "Road Plan.md";
+
+function template(name) {
+  return readFileSync(join(templates, name + ".md"), "utf8")
+    .replace(/<FILL: path to the roadmap.*?>/, roadmap)
+    .replace(/<FILL:(?:[^<>]|<[^>]*>)*>/g, "example");
+}
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "guide repo "));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, "docs/agents"), { recursive: true });
   const write = (file, text) => writeFileSync(join(root, file), text);
-  const template = (name) =>
-    readFileSync(join(templates, name + ".md"), "utf8")
-      .replace(/<FILL: path to the roadmap.*?>/, "Road Plan.md")
-      .replace(/<FILL:(?:[^<>]|<[^>]*>)*>/g, "example");
+  const remove = (file) => rmSync(join(root, file));
+  const edit = (file, change) =>
+    write(file, change(readFileSync(join(root, file), "utf8")));
   const guides = {
-    "docs/agents/issue-tracker.md": [
+    [tracker]: [
       "- **Read an issue**",
       "- **Create an issue**",
-      "- **List issues**",
       "- **Comment on an issue**",
       "- **Make an issue a sub-issue of a parent**",
       template("issue-tracker-additions"),
     ].join("\n"),
-    "docs/agents/triage-labels.md": "ready-for-agent\nready-for-human",
-    "docs/agents/verification.md": template("verification"),
-    "docs/agents/roadmap-group.md": template("roadmap-group"),
-    "docs/agents/prototype-harness.md": template("prototype-harness"),
-    "Road Plan.md": template("roadmap"),
+    [labels]: "ready-for-agent\nready-for-human",
+    [verification]: template("verification"),
+    [group]: template("roadmap-group"),
+    [harness]: template("prototype-harness"),
+    [roadmap]: template("roadmap"),
   };
-  const links = Object.keys(guides)
-    .map((path) => "[guide](<" + path + ">)")
-    .join("\n");
-  write("AGENTS.md", links);
+  write(
+    "AGENTS.md",
+    Object.keys(guides)
+      .map((path) => `[guide](<${path}>)`)
+      .join("\n"),
+  );
   for (const [path, text] of Object.entries(guides)) write(path, text);
 
   function check(status, ...skills) {
@@ -52,24 +64,44 @@ function fixture(t) {
       cwd: root,
       encoding: "utf8",
     });
+    if (result.error) throw result.error;
     assert.equal(result.status, status, result.stderr + result.stdout);
     return result.stdout;
   }
-  return { root, write, guides, links, check };
+  return { write, edit, remove, check };
 }
 
-test("the scaffolded guides work together and each skill can run alone", (t) => {
-  const { check } = fixture(t);
+test("default checks cover every scaffold and reject unknown skills", (t) => {
+  const { check, remove } = fixture(t);
   check(0);
-  for (const skill of ["batch-tickets", "roadmap-batch", "prototype-harness"])
-    check(0, skill);
+  check(2, "batch-tickets", "unknown");
   check(2, "batch-tickets unknown");
+  remove(harness);
+  remove(labels);
+  remove(verification);
+  const result = check(1);
+  for (const file of [harness, labels, verification])
+    assert.ok(result.includes(file), result);
 });
 
-test("roadmap handoff requires shipping guides once and leaves harness-only repos independent", (t) => {
-  const { root, check } = fixture(t);
-  rmSync(join(root, "docs/agents/verification.md"));
+test("shipping needs no roadmap or harness", (t) => {
+  const { check, remove } = fixture(t);
+  for (const file of [labels, group, roadmap, harness]) remove(file);
+  check(0, "batch-tickets");
+});
+
+test("the harness needs no tracker or shipping guides", (t) => {
+  const { check, remove } = fixture(t);
+  for (const file of [tracker, verification, labels, group, roadmap])
+    remove(file);
   check(0, "prototype-harness");
+});
+
+test("roadmap handoff checks shipping prerequisites exactly once", (t) => {
+  const { remove, check } = fixture(t);
+  remove(harness);
+  check(0, "roadmap-batch");
+  remove(verification);
   assert.match(check(1, "roadmap-batch"), /verification\.md/);
   assert.equal(
     check(1, "batch-tickets", "roadmap-batch").match(/MISSING/g)?.length,
@@ -77,37 +109,85 @@ test("roadmap handoff requires shipping guides once and leaves harness-only repo
   );
 });
 
+test("only filing requires creation, membership and blocking operations", (t) => {
+  const { edit, check } = fixture(t);
+  edit(tracker, (text) =>
+    text.replace(
+      /^- \*\*(Create an issue|Make an issue a sub-issue of a parent|Blocking)\*\*.*/gm,
+      "",
+    ),
+  );
+  check(0, "batch-tickets");
+  const result = check(1, "roadmap-batch");
+  for (const name of [
+    "Create an issue",
+    "Make an issue a sub-issue of a parent",
+    "Blocking",
+  ]) {
+    assert.ok(result.includes(`operation **${name}**`), result);
+  }
+});
+
+test("each shipping operation must be a local bullet, even with cloud substitutes and PR overrides", (t) => {
+  const { edit, check } = fixture(t);
+  edit(tracker, (text) =>
+    text
+      .replace(/^- \*\*/gm, "See **")
+      .replace("## Branching", template("cloud-sessions") + "\n## Branching"),
+  );
+  const result = check(1, "batch-tickets");
+  for (const name of [
+    "Read an issue",
+    "List issues",
+    "Comment on an issue",
+    "List a parent's sub-issues",
+    "List a ticket's blockers",
+    "Count open blockers",
+    "Watch CI",
+    "Merge a PR",
+  ]) {
+    assert.ok(result.includes(`operation **${name}**`), result);
+  }
+  assert.doesNotMatch(
+    result,
+    /operation \*\*(Open a PR|Read PR state|Delete a branch)/,
+  );
+});
+
 test("AGENTS takes precedence and links must match the entire guide path", (t) => {
-  const { root, write, links, check } = fixture(t);
-  write("CLAUDE.md", links.replaceAll(/\[guide\]\(<(.*?)>\)/g, "@$1"));
-  write("AGENTS.md", links.replace("triage-labels.md", "triage-labels.md.bak"));
+  const { remove, write, edit, check } = fixture(t);
+  write(
+    "CLAUDE.md",
+    [labels, tracker, verification, group, roadmap]
+      .map((path) => "@" + path)
+      .join("\n"),
+  );
+  edit("AGENTS.md", (links) => links.replace(labels, labels + ".bak"));
   assert.match(check(1, "roadmap-batch"), /triage-labels\.md/);
-  rmSync(join(root, "AGENTS.md"));
+  remove("AGENTS.md");
   check(0, "roadmap-batch");
 });
 
-test("examples and cloud overrides cannot supply a missing local operation", (t) => {
-  const { write, guides, check } = fixture(t);
-  const path = "docs/agents/issue-tracker.md";
-  const example = "~~~md\n## Cloud sessions\n- **Read an issue**\n~~~\n";
-  const tracker = guides[path]
-    .replace("- **Read an issue**", example)
-    .replace(
-      "## Branching",
-      "## Cloud sessions\n- **Read an issue**\n## Branching",
-    );
-  write(path, tracker);
-  assert.match(check(1, "batch-tickets"), /operation \*\*Read an issue/);
-  write(path, ("* **Read an issue**\n" + tracker).replaceAll("\n", "\r\n"));
+test("fenced examples cannot declare operations or change the current section", (t) => {
+  const { edit, check } = fixture(t);
+  edit(tracker, (text) =>
+    text.replace(
+      "- **Read an issue**",
+      "~~~~md\n## Cloud sessions\n~~~\n- **Read an issue**\n~~~~",
+    ),
+  );
+  const result = check(1, "batch-tickets");
+  assert.match(result, /operation \*\*Read an issue/);
+  edit(tracker, (text) =>
+    ("* **Read an issue**\n" + text).replaceAll("\n", "\r\n"),
+  );
   check(0, "batch-tickets");
 });
 
 test("both merge forms in a multiline operation are rejected", (t) => {
-  const { write, guides, check } = fixture(t);
-  const path = "docs/agents/issue-tracker.md";
-  write(
-    path,
-    guides[path].replace(
+  const { edit, check } = fixture(t);
+  edit(tracker, (text) =>
+    text.replace(
       "**Merge a PR**",
       "**Merge a PR** gh pr merge --auto\n  or gh pr merge",
     ),
@@ -116,45 +196,74 @@ test("both merge forms in a multiline operation are rejected", (t) => {
 });
 
 test("unfilled markers in fenced commands and roadmap paths with spaces are reported", (t) => {
-  const { write, guides, check } = fixture(t);
-  const path = "docs/agents/verification.md";
-  write(path, guides[path] + "\n```sh\n<FILL: build>\n```\n");
-  write("Road Plan.md", guides["Road Plan.md"] + "\n<FILL: item>");
+  const { edit, check } = fixture(t);
+  edit(verification, (text) => text + "\n```sh\n<FILL: build>\n```\n");
+  edit(roadmap, (text) => text + "\n<FILL: item>");
   const output = check(1, "roadmap-batch");
   assert.match(output, /UNFILLED .*verification\.md:\d+:<FILL: build>/);
   assert.match(output, /UNFILLED Road Plan\.md:\d+:<FILL: item>/);
 });
 
-test("a policy mentioned outside the closing ticket cannot substitute for its review line", (t) => {
-  const { write, guides, check } = fixture(t);
-  const path = "docs/agents/roadmap-group.md";
-  write(path, guides[path].replace(/^Merge policy: stop at PR open$/m, ""));
+test("the closing ticket needs its own standalone review policy", (t) => {
+  const { edit, check } = fixture(t);
+  edit(group, (text) =>
+    text.replace(
+      /^Merge policy: stop at PR open$/m,
+      "Consider Merge policy: stop at PR open",
+    ),
+  );
   assert.match(check(1, "roadmap-batch"), /Merge policy/);
+});
+
+test("the slice criterion must quote the roadmap item", (t) => {
+  const { edit, check } = fixture(t);
+  edit(group, (text) => text.replace('"<quoted item line>"', '""'));
+  assert.match(check(1, "roadmap-batch"), /criterion that quotes/);
 });
 
 test("only items in the closing checklist count", (t) => {
   const { write, check } = fixture(t);
-  const roadmap =
+  const intro =
     "## How the roadmap is worked\n1. earlier\n**Closing re-triage.**\n";
-  for (const item of ["1. close", "- [x] closed", "* [ ] close"]) {
-    write("Road Plan.md", roadmap + item + "\n## Parked");
+  for (const item of [
+    "1. close",
+    "- [x] closed",
+    "* [ ] close",
+    "+ [X] done",
+  ]) {
+    write(roadmap, intro + item + "\n## Parked");
     check(0, "roadmap-batch");
   }
-  write(
-    "Road Plan.md",
-    roadmap + "### Something else\n1. unrelated\n## Parked",
-  );
-  assert.match(check(1, "roadmap-batch"), /checklist items/);
+  for (const other of [
+    "### Something else\n1. unrelated",
+    "\nNo checklist yet.\n\nTo install the app, do the following.\n\n1. Install Node.",
+    "```md\n- [ ] example\n```",
+    "```sh\ninstall\n```\n1. Install Node.",
+  ]) {
+    write(roadmap, intro + other + "\n## Parked");
+    assert.match(check(1, "roadmap-batch"), /checklist items/);
+  }
 });
 
-test("a screenshot fact in the wrong section does not satisfy the harness guide", (t) => {
-  const { write, guides, check } = fixture(t);
-  const path = "docs/agents/prototype-harness.md";
-  write(
-    path,
-    guides[path].replace("- Dev origin:", "- Other:") +
-      "\n- Dev origin: localhost",
+test("a screenshot fact outside Screenshot run cannot satisfy the harness", (t) => {
+  const { edit, check } = fixture(t);
+  edit(
+    harness,
+    (text) =>
+      text.replace("- Dev origin:", "- Other:") + "\n- Dev origin: localhost",
   );
   assert.match(check(1, "prototype-harness"), /Dev origin/);
   check(0, "batch-tickets");
+});
+
+test("install sites and route patterns need paths in the right table cells", (t) => {
+  const { edit, check } = fixture(t);
+  edit(harness, (text) =>
+    text
+      .replace(/^\| Query client .*$/m, "The query client is elsewhere.")
+      .replace(/(## Query keys[^]*?\n)\| `.*$/m, "$1| missing | `key()` |"),
+  );
+  const result = check(1, "prototype-harness");
+  assert.match(result, /Query client/);
+  assert.match(result, /route-pattern/);
 });

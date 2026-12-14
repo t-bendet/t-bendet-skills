@@ -1,7 +1,15 @@
 BEGIN {
     root = ARGV[1] "/"
     entry = ARGV[2]
+    defaults = "batch-tickets roadmap-batch prototype-harness"
+    count = split(defaults, names, " ")
+    for (i = 1; i <= count; i++) selected[names[i]] = (ARGC == 3)
+    if (ARGC == 3) skills = defaults
     for (i = 3; i < ARGC; i++) {
+        if (!(ARGV[i] in selected)) {
+            print "unknown skill: " ARGV[i] > "/dev/stderr"
+            exit 2
+        }
         selected[ARGV[i]] = 1
         skills = skills (i == 3 ? "" : " ") ARGV[i]
     }
@@ -27,135 +35,56 @@ BEGIN {
     exit 0
 }
 
-function fail(message) {
-    print "MISSING  " message
-    missing++
-}
-
-# Examples may contain issue templates and FILL markers, but cannot declare guide sections.
-function guide(file,    path, status, n, line, heading, fence, bullet, op) {
-    path = root file
-    while ((status = (getline line < path)) > 0) {
-        n++
-        sub(/[[:space:]]+$/, "", line)
-        if (index(line, "<FILL:")) {
-            print "UNFILLED " file ":" substr(n ":" line, 1, 90)
-            missing++
-        }
-        if (fence) {
-            sub(/^ */, "", line)
-            if (index(line, fence) == 1 && (line ~ /^`+$/ || line ~ /^~+$/)) fence = ""
-            else examples[file, heading] = examples[file, heading] line "\n"
-            continue
-        }
-        if (match(line, /^ *(```+|~~~+)/)) {
-            op = ""
-            fence = substr(line, 1, RLENGTH)
-            sub(/^ */, "", fence)
-            continue
-        }
-        if (line ~ /^### [0-9]+\. /) numbered[file] = 1
-        prose[file] = prose[file] line "\n"
-        if (line ~ /^## +/) {
-            op = ""
-            heading = substr(line, 4)
-            sub(/^ +/, "", heading)
-            sections[file, heading] = sections[file, heading] "\n"
-            continue
-        }
-        sections[file, heading] = sections[file, heading] line "\n"
-        if (heading == "Cloud sessions") continue
-        if (line !~ /^[[:space:]]/ || line ~ /^[[:space:]]*[-*+] +/) op = ""
-        if (line ~ /^[[:space:]]*[-*+] +\*\*/) {
-            bullet = line
-            sub(/^[[:space:]]*[-*+] +\*\*/, "", bullet)
-            if (match(bullet, /\*\*/)) op = substr(bullet, 1, RSTART-1)
-        }
-        if (op) operations[file, op] = operations[file, op] line "\n"
-    }
-    close(path)
-    if (status < 0) {
-        fail(file " (the guide is absent)")
-        return 0
-    }
-    if (!linked(file)) fail(file ": a link from " entry)
-    return 1
-}
-
-function linked(file,    rest, pos, before, after) {
-    rest = links
-    while ((pos = index(rest, file))) {
-        before = substr(rest, 1, pos-1)
-        after = substr(rest, pos+length(file))
-        if (before ~ /(^|[[:space:](`<@])(\.\/)?$/ && after ~ /^([[:space:])`>#]|$)/)
-            return 1
-        rest = after
-    }
-    return 0
-}
-
-function section(file, name,    body) {
-    body = sections[file, name]
-    if (!body) fail(file ": section ## " name)
-    return body
-}
-
-function optional(file, name) {
-    if (!sections[file, name]) print "optional " file ": section ## " name
-}
-
-function operation(file, name) {
-    if (!operations[file, name])
-        fail(file ": operation **" name "** (a bullet starting with the name, outside ## Cloud sessions)")
-}
-
-function tracker(file, withRoadmap,    branching, merge) {
-    if (!guide(file)) return
-    operation(file, "Read an issue")
-    operation(file, "List issues")
-    operation(file, "Comment on an issue")
-    operation(file, "List a parent's sub-issues")
-    operation(file, "List a ticket's blockers")
-    operation(file, "Count open blockers")
-    operation(file, "Watch CI")
-    operation(file, "Merge a PR")
+function tracker(file, withRoadmap,    sections, heading, operations, branching, merge) {
+    if (!guide(file, sections)) return
+    for (heading in sections)
+        if (heading != "Cloud sessions") collect_operations(sections[heading], operations)
+    operation(file, operations, "Read an issue")
+    operation(file, operations, "List issues")
+    operation(file, operations, "Comment on an issue")
+    operation(file, operations, "List a parent's sub-issues")
+    operation(file, operations, "List a ticket's blockers")
+    operation(file, operations, "Count open blockers")
+    operation(file, operations, "Watch CI")
+    operation(file, operations, "Merge a PR")
     if (withRoadmap) {
-        operation(file, "Create an issue")
-        operation(file, "Make an issue a sub-issue of a parent")
-        operation(file, "Blocking")
+        operation(file, operations, "Create an issue")
+        operation(file, operations, "Make an issue a sub-issue of a parent")
+        operation(file, operations, "Blocking")
     }
-    merge = operations[file, "Merge a PR"]
+    merge = operations["Merge a PR"]
     if (gsub(/gh pr merge/, "", merge) > 1)
         fail(file ": **Merge a PR** keeps one form (auto-merge or direct), not both")
-    branching = section(file, "Branching")
+    branching = section(file, sections, "Branching")
     if (branching !~ /\nBranch name/) fail(file ": ## Branching: a 'Branch name' paragraph")
     if (branching !~ /\nCommit subjects/) fail(file ": ## Branching: a 'Commit subjects' paragraph")
-    optional(file, "Cloud sessions")
+    optional(file, sections, "Cloud sessions")
 }
 
-function verification(file) {
-    if (!guide(file)) return
-    section(file, "Local checks")
-    section(file, "CI coverage")
-    optional(file, "After a merge")
+function verification(file,    sections) {
+    if (!guide(file, sections)) return
+    section(file, sections, "Local checks")
+    section(file, sections, "CI coverage")
+    optional(file, sections, "After a merge")
 }
 
-function labels(file) {
-    if (!guide(file)) return
-    if (!index(prose[file], "ready-for-agent")) fail(file ": role ready-for-agent")
-    if (!index(prose[file], "ready-for-human")) fail(file ": role ready-for-human")
+function labels(file,    sections, heading, prose) {
+    if (!guide(file, sections)) return
+    for (heading in sections) prose = prose heading "\n" sections[heading]
+    if (!index(prose, "ready-for-agent")) fail(file ": role ready-for-agent")
+    if (!index(prose, "ready-for-human")) fail(file ": role ready-for-human")
 }
 
-function group(file,    location, slice, closing) {
-    if (!guide(file)) return
-    location = section(file, "Roadmap file")
-    section(file, "Parent issue")
-    slice = section(file, "Slice issue") examples[file, "Slice issue"]
-    closing = section(file, "Closing re-triage issue") examples[file, "Closing re-triage issue"]
-    section(file, "Filing order")
-    if (!index(closing, "Merge policy: stop at PR open"))
+function group(file,    sections, examples, location, slice, closing) {
+    if (!guide(file, sections, examples)) return
+    location = section(file, sections, "Roadmap file")
+    section(file, sections, "Parent issue")
+    slice = section(file, sections, "Slice issue") examples["Slice issue"]
+    closing = section(file, sections, "Closing re-triage issue") examples["Closing re-triage issue"]
+    section(file, sections, "Filing order")
+    if (closing !~ /\n *([-*+] +)?Merge policy: stop at PR open\n/)
         fail(file ": ## Closing re-triage issue: phrase 'Merge policy: stop at PR open'")
-    if (slice !~ /roadmap's group [^\n]* line "/)
+    if (slice !~ /\n *([-*+] +(\[[ xX]\] +)?|[0-9]+\. +)?The roadmap's group [^\n]+ line "[^"\n]+"/)
         fail(file ": ## Slice issue: the criterion that quotes the roadmap line")
     if (match(location, /`[^`\n]+\.md`/))
         check_roadmap(substr(location, RSTART+1, RLENGTH-2))
@@ -163,34 +92,32 @@ function group(file,    location, slice, closing) {
         fail(file ": a backticked roadmap path under ## Roadmap file")
 }
 
-function check_roadmap(file,    body) {
-    if (!guide(file)) return
-    body = section(file, "How the roadmap is worked")
-    section(file, "Parked")
-    if (!match(body, /\n\*\*Closing re-triage/))
+function check_roadmap(file,    sections, body, heading) {
+    if (!guide(file, sections)) return
+    body = section(file, sections, "How the roadmap is worked")
+    section(file, sections, "Parked")
+    if (!match(body, /\n\*\*Closing re-triage[.:]?\*\*[^\n]*\n/))
         fail(file ": the **Closing re-triage** checklist")
-    else {
-        body = substr(body, RSTART + RLENGTH)
-        sub(/\n(#+ |\*\*).*/, "", body)
-        if (body !~ /\n *([-*+] +\[[ xX]\]|[0-9]+\.) +/)
-            fail(file ": the **Closing re-triage** checklist items (checkboxes or a numbered list)")
-    }
-    if (!numbered[file])
-        print "optional " file ": no numbered group (### <n>. <name>) left to batch"
+    else if (substr(body, RSTART + RLENGTH) !~ /^\n* *([-*+] +\[[ xX]\]|[0-9]+\.) +[^ \n]/)
+        fail(file ": the **Closing re-triage** checklist items (checkboxes or a numbered list)")
+
+    for (heading in sections)
+        if (sections[heading] ~ /(^|\n)### [0-9]+\. /) return
+    print "optional " file ": no numbered group (### <n>. <name>) left to batch"
 }
 
-function harness(file,    sites, keys, shots) {
-    if (!guide(file)) return
-    sites = section(file, "Install sites")
-    keys = section(file, "Query keys")
-    shots = section(file, "Screenshot run")
-    section(file, "Lessons")
+function harness(file,    sections, sites, keys, shots) {
+    if (!guide(file, sections)) return
+    sites = section(file, sections, "Install sites")
+    keys = section(file, sections, "Query keys")
+    shots = section(file, sections, "Screenshot run")
+    section(file, sections, "Lessons")
     site(file, sites, "Prototype folder")
     site(file, sites, "Root layout")
     site(file, sites, "API client")
     site(file, sites, "Router")
-    if (sites !~ /[Qq]uery client/) fail(file ": ## Install sites: where the query client is")
-    if (keys !~ /\n\|[^\n]*`/) fail(file ": ## Query keys: a route-pattern row")
+    site(file, sites, "Query client")
+    if (keys !~ /\n\| *`[^`\n]+` *\|/) fail(file ": ## Query keys: a route-pattern row")
     fact(file, shots, "Dev origin")
     fact(file, shots, "Playwright resolves from")
     fact(file, shots, "Sign-in")
@@ -198,7 +125,7 @@ function harness(file,    sites, keys, shots) {
 }
 
 function site(file, sites, name) {
-    if (sites !~ ("\n[|] *" name " *[|][^\n]*`"))
+    if (sites !~ ("\n[|] *" name " *[|][^\n]*`[^`\n]+`"))
         fail(file ": ## Install sites: a '" name "' row with a path")
 }
 

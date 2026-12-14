@@ -7,9 +7,11 @@ Use this harness when a UI or loading question needs several variants compared l
 client. It can run independently of `mattpocock-skills:prototype`.
 
 The templates assume **React, Vite, React Router middleware, TanStack Query, an axios client and
-Tailwind**. The repo's own paths and lessons live in its harness guide,
-`docs/agents/prototype-harness.md`, per the [guide contract](../../CONTRACT.md); without that guide,
-tell the user to run `setup-t-bendet-skills`. Names in `<angle brackets>` below come from the guide.
+Tailwind**. Resolve bundled links from `${CLAUDE_SKILL_DIR}`. Check the consuming repo against the
+[guide contract](../../CONTRACT.md) with
+`"${CLAUDE_SKILL_DIR}/../../scripts/check-contract.sh" <repo> prototype-harness`.
+Direct the user to `setup-t-bendet-skills` for missing names. The paths, lessons and names
+in `<angle brackets>` below come from the repo's `docs/agents/prototype-harness.md`.
 
 ## Copy and configure
 
@@ -18,7 +20,7 @@ building it. Copy [templates/](templates/) from `${CLAUDE_SKILL_DIR}/templates/`
 `<prototype folder>/<topic>/`. In `config.ts` set the issue number,
 named axes of `{ key, name }` options, and named toggle value lists. Each list is nonempty; its
 first option is the default. Use distinct axis/toggle names, reserving `timings` for measurements
-and any app-owned query parameters. Values within a row must be distinct as URL strings.
+and avoiding any app-owned query parameters. Values within a row must be distinct as URL strings.
 Keep `config.ts` import-free and use erasable TypeScript so Node can load it in `shots.mjs`.
 For issue 42, the sessionStorage key is `PROTOTYPE-42` and `commentMarker` is `PROTOTYPE (#42)`.
 Update the copied README's one-line plan and bar-row table. Wire the compared views with
@@ -63,8 +65,12 @@ For a purely visual prototype, keep the switcher and omit the two loading instal
 
 Take `latency.ts` when requests must stay pending long enough to compare: define a numeric
 `delay` toggle in milliseconds. It delays only requests through the axios instance.
-Take `navigation-probe.ts` to measure the whole navigation and the wait before loaders, or to compare cache conditions. Define `cache: ["cold", "warm"]` for
-query removal; without that toggle the probes only measure.
+Use `navigation-probe.ts` for the whole navigation and the wait before loaders.
+After a client-side navigation, check that `proto().timings` has numeric `wait` and `total`
+values. Zero is valid. A missing value means the probe pair did not finish. Confirm the
+root middleware runs and check its order before comparing timings.
+
+Define `cache: ["cold", "warm"]` for query removal. Without it the probes only measure.
 
 Fill `routeKeys` from the guide's **Query keys** before claiming a cold-cache comparison: it
 maps route patterns to the feature-owned query keys. It ships empty so it cannot evict unrelated

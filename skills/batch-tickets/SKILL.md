@@ -25,12 +25,16 @@ ticket **deferred**, and the queue moves on.
 Start only when the user asked to ship a specific queue, directly or through an approved
 roadmap handoff. A request to inspect issues does not authorize shipping.
 
-Use the [guide contract](../../CONTRACT.md) to find the needed sections under `docs/agents/`.
+Resolve the [guide contract](../../CONTRACT.md) from `${CLAUDE_SKILL_DIR}`. Run
+`"${CLAUDE_SKILL_DIR}/../../scripts/check-contract.sh" <repo> batch-tickets` against the consuming repo.
+Read the following sections under its `docs/agents/` directory.
 `issue-tracker.md` supplies operations and **Branching** (base branch `<base>`, branch names,
 commit subjects and closing keyword). `verification.md` supplies **Local checks** and **CI coverage**.
 A missing required guide or name stops the batch. Point the user to `setup-t-bendet-skills`.
 Use the named operations throughout, including **Cloud sessions** overrides when
-`CLAUDE_CODE_REMOTE=true`. Commands here are GitHub defaults.
+`CLAUDE_CODE_REMOTE=true`. Commands here are GitHub defaults. Check tracker access first
+(`gh auth status` for local GitHub, the guide's equivalent elsewhere). Report an access failure
+separately from an empty queue.
 
 ### Select the queue
 
@@ -42,8 +46,7 @@ ascending ties. Use **List a ticket's blockers** to resolve dependencies for eve
 
 The policy defaults to `merge`. With `open` or "stop at PR open", leave every PR for review.
 Abort an `open` batch with an edge inside the queue before branching. Report the dependent
-tickets and their blockers. Under either policy, a ticket carrying
-`Merge policy: stop at PR open` follows the open path in Land.
+tickets and their blockers.
 
 Print the numbers, titles, policy and verification gate without another approval round. Name
 the local checks, required CI jobs and whether base pushes run CI. Stop on an empty queue.
@@ -68,7 +71,9 @@ Defer if any blocker remains open, including a failed or review-only ticket.
 
 Use **Read an issue** for the body and comments now. `gh issue view N --comments` alone can omit
 the body off a TTY. Extract the ask, criteria and decisions. Flag a mistaken premise in the brief
-and record the implementer's correction.
+and record the implementer's correction. Set the ticket's policy to `open` if its body contains
+the literal phrase `Merge policy: stop at PR open`, including in older bulleted formats.
+Otherwise inherit the batch policy.
 
 ### 2. Branch
 
@@ -114,78 +119,79 @@ check's output. Record commands and results.
 `docs/agents/roadmap-group.md`. Require that path in the changed files. If absent, give the fixer
 the quoted criterion as a failed check. Closing re-triage follows its own copied checklist.
 
-**On failure**: spawn one fresh fixer subagent with the failing command and the tail of its output
-pasted in, under the same brief rules as the implementer, and re-run the check on its report. Do
-not read source files or full test output yourself; a fix attempt is where the orchestrator's
-context balloons. If it still fails, this ticket is a **miss** — go to _Handling a miss_ below and
-move on to the next ticket. Never merge red.
+On failure, send one fresh fixer the same brief with the failed check and the tail of its
+output. Re-run the check on its report. If it still fails, record a **miss** in step 6.
 
 ### 5. Land
 
-Use the `mattpocock-skills:pr` skill when preparing the PR body, written from the implementer's
-report and `git diff --stat`, not from the diff. Follow attribution rules only when supplied by the session or repository.
+For an existing PR, start at **Read PR state**. For a new PR, use `mattpocock-skills:pr` to prepare the body from the implementer's report and
+`git diff --stat`. Follow attribution rules only when supplied by the session or repository.
 
-Stage only paths the implementer and fixer reported. Commit per **Branching**, including the
-closing keyword and `N`. Push with `git push -u origin <branch>`. **Open a PR** with
+For every push, stage only paths the implementer and fixer reported. Commit per **Branching**,
+push with `git push -u origin <branch>` and record the head SHA. Use the closing keyword and
+`N` in the commit and PR body for verified work. **Open a PR** with
 `gh pr create --base <base> --title "<commit subject>" --body-file <prepared-body-file>`.
-Record the pushed head SHA. For an existing PR skip submission and start at **Read PR state**.
 
-**Read PR state** with `gh pr view <pr> --json state,mergeStateStatus,headRefOid,mergeCommit`.
-If already merged, go to shipped cleanup. A PR closed without merging is a miss. If the head
-differs from the recorded SHA, defer for fresh verification. For an open PR follow the table
-below, skipping any merge request already pending.
+**Read PR state** for new and existing PRs with
+`gh pr view <pr> --json state,mergeStateStatus,headRefOid,mergeCommit,autoMergeRequest`.
+On every read, a merged PR goes to shipped cleanup, a closed unmerged PR is a miss and a
+changed head requires deferral for fresh verification.
 
-Use **Watch CI** on the PR head and check every required job in **CI coverage**. If checks
-have yet to register, look up runs for that SHA and retry discovery once. Defer if the required
-runs are still missing. A failed check is a miss under every policy. Before enabling any merge,
-confirm the previous base run passed.
+For an open PR at the recorded SHA, follow the table once. Use the effective **Merge a PR**
+operation after cloud overrides. Confirm the previous applicable base run passed before
+requesting a merge, pin it to the verified head SHA and skip any request already pending.
 
-| Policy and guide form | Order |
-| --- | --- |
-| Open or ticket marked for review | Watch CI. On green, keep the PR and branch, record **open** in step 6 and end this ticket. |
-| Merge, direct | Watch CI. Only after green, use **Merge a PR**. |
-| Merge, auto | Enable **Merge a PR** before the watch only when protection gates every required job. Watch CI. |
+| Ticket policy | Before CI | After green |
+| --- | --- | --- |
+| `open` | Keep auto-merge off | Keep the PR and branch for review. Record **open**. |
+| `merge` with the auto form and protection enforcing every required job | Request the merge | Confirm the result. |
+| All other `merge` tickets | Wait for green | Request the merge and confirm the result. |
 
-If auto-merge cannot enforce every required job, wait for green before requesting the merge.
-For merge requests, pin the head SHA and **Read PR state** again after the watch and merge
-request. Watch an active run to completion. A conflict is a miss.
-If review, branch updates or a merge queue still stand between the PR and `MERGED`, defer with
-that condition. Never poll indefinitely. Disable any pending auto-merge before leaving a red or
-unverified PR unattended.
+For every row, **Watch CI** on the PR head for every required job in **CI coverage**.
+Checks can register late. Look up runs for the SHA and retry discovery once if needed.
+Defer if required runs are still missing. A failed check is a miss.
+
+To confirm the result, watch active runs through completion and **Read PR state** again.
+A conflict is a miss. If still open, defer with the remaining condition, such as review,
+a branch update or a merge queue. Do not repeat the table or poll indefinitely.
 
 **Shipped cleanup** applies only to `MERGED`. Refresh base, then **Delete a branch** per the
 guide. If the remote branch remains, use `git push origin --delete <branch>` where permitted.
 Remove the ticket's local branch with `git branch -D <branch>` if still present and run
-`git fetch --prune`. Never delete an open PR's branch. When base pushes run CI, start **Watch CI**
+`git fetch --prune`. When base pushes run CI, start **Watch CI**
 for the merged commit in the background. A red base run stops the batch.
 
-### 6. Record
+### 6. Finish the ticket
 
-Record one row per ticket in the running report with number, title, outcome (**shipped**,
-**open**, **failed** or **deferred**), branch, head SHA, PR link, change summary and any resume condition.
-Update that row on retry. Return to a clean base before starting another ticket.
+Before leaving a red or unverified PR unattended, disable pending auto-merge. For a miss or
+deferral, preserve any unsubmitted edits on the ticket branch using the push rules in step 5.
+Use `Part of #N` instead of closing language for unfinished work, including drafts.
+Never delete an open PR's branch.
 
-## Handling a miss
+- **Miss** — Record **failed**. Convert an open PR to draft or **Open a PR** with `--draft`
+  for unsubmitted changes. Use a `[WIP]` title and remove closing language from the PR body.
+  Leave closed PRs closed. Skip creation when there is no change. **Comment on an issue**
+  with the failure, verification tail and any need for slicing.
+- **Deferred** — Keep the resume condition and the implementer's report for unfinished work.
+  Leave open PRs available for review.
 
-Preserve changed work on the ticket branch. For unsubmitted work, commit and push only the ticket
-files and **Open a PR** as a draft (`--draft`) using `Part of #N` in place of a closing keyword.
-Convert an existing open PR to draft. Give drafts a `[WIP]` title and remove closing language
-from the PR body. Leave closed PRs closed. Skip creation if there is no change to preserve.
-**Comment on an issue** with the failure and verification tail. Record **failed** and continue.
-Three consecutive verification failures stop the batch.
+Record one row per ticket with number, title, outcome (**shipped**, **open**, **failed** or
+**deferred**), ticket policy, branch, head SHA, PR link, change summary and any resume condition.
+Update that row on retry. Three consecutive verification failures stop the batch. Otherwise
+return to a clean base before starting another ticket.
 
-## Handling a deferred ticket
-
-Preserve any edits on the ticket branch with a commit and push. Record **deferred** with the
-resume condition, such as an open blocker, release window, review or upstream run. Keep the
-implementer's report for unfinished work.
+## Retry deferred tickets
 
 After the queue, revisit deferred tickets **once**, in order. Leave unmet conditions deferred.
-For an existing PR, resume Land at **Read PR state**.
-For a ticket that never branched, start at Read. For unfinished implementation, refresh base,
-switch to the recorded branch and rebase it onto `<base>`. On conflict, abort the rebase and
-report a miss. Otherwise delegate with the prior report, verify and land, pushing rebased work
-with `--force-with-lease`. If blocked again, keep the new condition in the final report.
+Choose the starting step from the recorded work.
+
+- Existing PR — Resume step 5 at **Read PR state**.
+- No branch created — Start at step 1.
+- Unfinished implementation — Refresh base, switch to the recorded branch and rebase onto
+  `<base>`. On conflict, abort the rebase and report a miss. Otherwise resume step 3 with the
+  prior report, verify and land. Push rebased work with `--force-with-lease`.
+
+If blocked again, keep the new condition in the final report.
 
 ## Final report
 

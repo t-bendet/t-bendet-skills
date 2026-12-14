@@ -7,8 +7,8 @@ disable-model-invocation: true
 # Setup t-bendet skills
 
 Bring a repo up to the [guide contract](../../CONTRACT.md): the guides, sections and operation
-names the other skills in this plugin cite. The contract is the authority; this skill fills the
-**gaps** between it and the repo. A guide is written from the repo's own evidence, with the user
+names the other skills in this plugin cite. Resolve bundled links from `${CLAUDE_SKILL_DIR}` and guide paths
+from the consuming repo. A guide is written from the repo's own evidence, with the user
 supplying only what the repo cannot show.
 
 ## 1. Explore
@@ -19,8 +19,9 @@ supplying only what the repo cannot show.
   `docs/agents/triage-labels.md`. If either needed guide is absent, ask the user to run the
   user-invoked `mattpocock-skills:setup-matt-pocock-skills` and wait for those guides.
 - `prototype-harness` has a stack prerequisite: the client's manifest shows React, Vite, React
-  Router 7 with a root `middleware`, TanStack Query, an axios instance and Tailwind. Name what is
-  missing and leave the skill out. Stop if no skills remain.
+  Router 7, TanStack Query, axios and Tailwind. Check the root route for `middleware`, the router
+  for `createContext` and `MiddlewareFunction` support and the API client for an axios instance.
+  Name what is missing and leave the skill out. Stop if no skills remain.
 - Run [check-contract.sh](../../scripts/check-contract.sh) using
   `"${CLAUDE_SKILL_DIR}/../../scripts/check-contract.sh" <repo> <skills...>`.
   Pass each selected skill separately. Use both `MISSING` and `UNFILLED` lines as the gap list.
@@ -34,6 +35,10 @@ supplying only what the repo cannot show.
 
 For tracker work only
 
+- Check existing list operations for pagination even if the checker finds every name. Verify
+  **List issues** can list open issues by label and all states without a label. A fixed result
+  limit can hide a ticket or a closed duplicate. Adapt the paginated operation in the tracker
+  template when needed. Reuse it in cloud sessions when it works there.
 - **Merge settings**:
   `gh api repos/<owner>/<repo> --jq '{allow_auto_merge, allow_squash_merge, allow_merge_commit, allow_rebase_merge, delete_branch_on_merge}'`.
   **Required checks**:
@@ -83,9 +88,9 @@ sentence saying the repo has none where a reader would otherwise look for it.
 | The roadmap file                                                 | [roadmap.md](templates/roadmap.md)                                 |
 | `docs/agents/prototype-harness.md`                               | [prototype-harness.md](templates/prototype-harness.md)             |
 
-An existing guide is extended, never replaced: add the missing names and leave the rest as the
-repo wrote it. An existing roadmap keeps its items; it gains the "How the roadmap is worked"
-section, group numbering, `Human first:` lines and "Parked". Where `docs/agents/triage-labels.md`
+Extend existing guides in place. Add missing names and propose corrections to incomplete
+operations without duplicating bullets. Keep **Branching** last. Keep existing roadmap items and add
+the "How the roadmap is worked" section, group numbering, `Human first:` lines and "Parked". Where `docs/agents/triage-labels.md`
 lists no type labels and the repo has them, add one line naming them and the one that marks a
 feature. On a tracker other than GitHub, rewrite the commands and keep the operation names.
 

@@ -2,19 +2,14 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { createContext, type MiddlewareFunction } from "react-router";
 import { proto, setTimings } from "./store";
 
-const timingContext = createContext<{
-  start: number;
-  wait: number | undefined;
-}>();
+type Navigation = { start: number; wait?: number };
+const timingContext = createContext<Navigation>();
 
 export const probeStart: MiddlewareFunction = async (
   { context, request },
   next,
 ) => {
-  const timing = {
-    start: performance.now(),
-    wait: undefined as number | undefined,
-  };
+  const timing: Navigation = { start: performance.now() };
   context.set(timingContext, timing);
   setTimings({});
   try {
@@ -41,6 +36,7 @@ function destinationKeys(pathname: string): QueryKey[] {
 export const probeAfterUser =
   (queryClient: QueryClient): MiddlewareFunction =>
   async ({ context, request }, next) => {
+    if (request.signal.aborted) return next();
     const timing = context.get(timingContext);
     timing.wait = Math.round(performance.now() - timing.start);
     setTimings({ wait: timing.wait });

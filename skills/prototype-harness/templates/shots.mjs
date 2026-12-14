@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { planShots } from "./matrix.mjs";
 
 // repo: fill this block from the repo's harness guide, "Screenshot run".
 const repoSettings = {
@@ -13,43 +14,6 @@ const repoSettings = {
   // { path, data } for a JSON sign-in request with a seeded test user, or null for no sign-in.
   signIn: null,
   output: ".scratch/prototype-shots",
-};
-
-const folder = dirname(fileURLToPath(import.meta.url));
-let repo = folder;
-while (!existsSync(join(repo, ".git"))) {
-  const parent = dirname(repo);
-  if (parent === repo) throw new Error("Cannot find the repository root");
-  repo = parent;
-}
-let groups;
-try {
-  ({ groups } = await import("./config.ts"));
-} catch (cause) {
-  if (cause.code !== "ERR_UNKNOWN_FILE_EXTENSION") throw cause;
-  throw new Error(
-    "Cannot load config.ts: this script needs a Node that runs TypeScript files directly (22.18 or newer)",
-    { cause },
-  );
-}
-let chromium, request;
-try {
-  const require = createRequire(join(repo, repoSettings.playwrightFrom));
-  ({ chromium, request } = require("@playwright/test"));
-} catch (cause) {
-  throw new Error(
-    `Cannot load @playwright/test from ${repoSettings.playwrightFrom}: point repoSettings.playwrightFrom at a package.json that depends on it`,
-    { cause },
-  );
-}
-const topic = basename(folder);
-const [filter = "", origin = repoSettings.origin] = process.argv.slice(2);
-const output = join(repo, repoSettings.output, topic);
-const hideChrome =
-  "[data-prototype-switcher],[class*=tsqd]{display:none!important}";
-const viewports = {
-  phone: { width: 390, height: 844 },
-  desktop: { width: 1440, height: 900 },
 };
 
 // cases: add routes and interactions here; capture() records the current state,
@@ -65,76 +29,91 @@ const cases = [
   },
 ];
 
-const matrix = groups.reduce(
-  (rows, { key, options }) =>
-    rows.flatMap((row) =>
-      options.map(({ value }) => ({ ...row, [key]: value })),
-    ),
-  [{}],
-);
-const slug = (value) => String(value).replace(/[^a-zA-Z0-9_-]/g, "_");
-const jobs = matrix.flatMap((params) => {
-  const variant = Object.entries(params)
-    .map(([key, value]) => `${slug(key)}-${slug(value)}`)
-    .join("-");
-  return cases.flatMap((scenario) =>
-    Object.entries(viewports).map(([viewportName, viewport]) => ({
-      params,
-      scenario,
-      viewport,
-      name: `${topic}-${variant}-${slug(scenario.name)}-${viewportName}`,
-    })),
-  );
-});
-const selected = jobs.filter(({ name }) => name.includes(filter));
-if (selected.length === 0) throw new Error(`No captures match: ${filter}`);
-const names = new Set();
-for (const { name } of selected) {
-  if (names.has(name)) throw new Error(`Duplicate screenshot name: ${name}`);
-  names.add(name);
-}
+const folder = dirname(fileURLToPath(import.meta.url));
+const topic = basename(folder);
+const [filter = "", origin = repoSettings.origin] = process.argv.slice(2);
+const { groups, switcherAttribute, writeChoices } = await loadConfig();
+const switcher = `[${switcherAttribute}]`;
+const jobs = planShots({ topic, groups, cases, filter });
+const repo = repositoryRoot(folder);
+const output = join(repo, repoSettings.output, topic);
+const { chromium, request } = loadPlaywright(repo);
 await mkdir(output, { recursive: true });
 
-// Sign in once; a failed sign-in stops the run rather than retrying into a rate limit.
-let storageState;
-if (repoSettings.signIn) {
+const storageState = await signIn(request, repoSettings.signIn);
+const browser = await chromium.launch();
+try {
+  for (const job of jobs) await runCase(browser, job);
+} finally {
+  await browser.close();
+}
+
+async function runCase(browser, { params, scenario, viewport, name }) {
+  const context = await browser.newContext({ viewport, storageState });
+  try {
+    const page = await context.newPage();
+    const url = new URL(scenario.path, origin);
+    writeChoices(url.searchParams, params);
+    await page.goto(url.href);
+    await page.locator(switcher).waitFor();
+
+    async function capture(phase = "") {
+      if (phase !== "" && phase !== "settled") {
+        throw new Error('Capture phase must be empty or "settled"');
+      }
+      const path = join(output, `${name}${phase ? `-${phase}` : ""}.png`);
+      const style = `${switcher},[class*=tsqd]{display:none!important}`;
+      await page.screenshot({ path, fullPage: true, style });
+      console.log(path);
+    }
+    await scenario.run({ page, capture, params });
+  } finally {
+    await context.close();
+  }
+}
+
+// Retrying failed logins can rate-limit the seeded user.
+async function signIn(request, credentials) {
+  if (!credentials) return;
   const api = await request.newContext({ baseURL: origin });
   try {
-    const login = await api.post(repoSettings.signIn.path, {
-      data: repoSettings.signIn.data,
-    });
+    const login = await api.post(credentials.path, { data: credentials.data });
     if (!login.ok()) throw new Error(`Sign-in failed: ${login.status()}`);
-    storageState = await api.storageState();
+    return await api.storageState();
   } finally {
     await api.dispose();
   }
 }
 
-const browser = await chromium.launch();
-try {
-  for (const { params, scenario, viewport, name } of selected) {
-    const context = await browser.newContext({ viewport, storageState });
-    try {
-      const page = await context.newPage();
-      const url = new URL(scenario.path, origin);
-      for (const [key, value] of Object.entries(params)) {
-        url.searchParams.set(key, String(value));
-      }
-      await page.goto(url.href);
-      await page.locator("[data-prototype-switcher]").waitFor();
-      const capture = async (phase = "") => {
-        if (phase !== "" && phase !== "settled") {
-          throw new Error('Capture phase must be empty or "settled"');
-        }
-        const path = join(output, `${name}${phase ? `-${phase}` : ""}.png`);
-        await page.screenshot({ path, fullPage: true, style: hideChrome });
-        console.log(path);
-      };
-      await scenario.run({ page, capture, params });
-    } finally {
-      await context.close();
-    }
+function repositoryRoot(dir) {
+  while (!existsSync(join(dir, ".git"))) {
+    const parent = dirname(dir);
+    if (parent === dir) throw new Error("Cannot find the repository root");
+    dir = parent;
   }
-} finally {
-  await browser.close();
+  return dir;
+}
+
+async function loadConfig() {
+  try {
+    return await import("./config.ts");
+  } catch (cause) {
+    if (cause.code !== "ERR_UNKNOWN_FILE_EXTENSION") throw cause;
+    throw new Error(
+      "Cannot load config.ts: this script needs a Node that runs TypeScript files directly (22.18 or newer)",
+      { cause },
+    );
+  }
+}
+
+function loadPlaywright(repo) {
+  const require = createRequire(join(repo, repoSettings.playwrightFrom));
+  try {
+    return require("@playwright/test");
+  } catch (cause) {
+    throw new Error(
+      `Cannot load @playwright/test from ${repoSettings.playwrightFrom}: point repoSettings.playwrightFrom at a package.json that depends on it`,
+      { cause },
+    );
+  }
 }

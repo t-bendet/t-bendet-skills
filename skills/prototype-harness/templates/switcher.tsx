@@ -1,18 +1,27 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
-import { groups } from "./config";
+import { groups, switcherAttribute, type Choices } from "./config";
 import { proto, setProto, syncUrl, useChoices } from "./store";
 
-const pill = (active: boolean) =>
-  "rounded-full px-2 py-1 hover:bg-fuchsia-800 " +
+const marker = { [switcherAttribute]: "" };
+const focus =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+const pill = (active = false) =>
+  `${focus} rounded-full px-2 py-1 hover:bg-fuchsia-800 ` +
   (active ? "bg-fuchsia-500 text-fuchsia-950" : "");
 const [firstAxis, ...otherGroups] = groups;
 const ownsArrowKeys =
   "input, textarea, select, [role=tree], [role=listbox], [role=grid], [role=tablist]";
 
+type Group = (typeof groups)[number];
+
+function selectedOption({ key, options }: Group, state: Choices) {
+  return options.find(({ value }) => value === state[key]) ?? options[0];
+}
+
 function cycle(delta: number) {
   const { key, options } = firstAxis;
-  const index = options.findIndex(({ value }) => value === proto()[key]);
+  const index = options.indexOf(selectedOption(firstAxis, proto()));
   const next = options[(index + delta + options.length) % options.length];
   if (next) setProto({ [key]: next.value });
 }
@@ -26,11 +35,7 @@ function Switcher() {
   const { key } = useLocation();
   const [collapsed, setCollapsed] = useState(false);
 
-  useEffect(() => {
-    // Links drop the params, and the router writes history after the commit.
-    const id = setTimeout(syncUrl, 0);
-    return () => clearTimeout(id);
-  }, [key]);
+  useEffect(syncUrl, [key]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -61,25 +66,26 @@ function Switcher() {
   if (collapsed) {
     return (
       <button
-        data-prototype-switcher
+        {...marker}
         type="button"
         aria-label="Expand the prototype bar"
         aria-expanded={false}
         onClick={() => setCollapsed(false)}
-        className="fixed right-3 bottom-3 z-[100] rounded-full border-2 border-fuchsia-500 bg-fuchsia-950/95 px-3 py-1.5 font-mono text-xs text-fuchsia-50 shadow-2xl"
+        className={
+          focus +
+          " fixed right-3 bottom-3 z-[100] rounded-full border-2 border-fuchsia-500 bg-fuchsia-950/95 px-3 py-1.5 font-mono text-xs text-fuchsia-50 shadow-2xl"
+        }
       >
         proto {state[firstAxis.key]}
       </button>
     );
   }
 
-  const selected = firstAxis.options.find(
-    ({ value }) => value === state[firstAxis.key],
-  );
+  const selected = selectedOption(firstAxis, state);
 
   return (
     <div
-      data-prototype-switcher
+      {...marker}
       className="pointer-events-none fixed inset-x-0 bottom-3 z-[100] flex justify-center px-3"
     >
       <div className="pointer-events-auto flex max-w-full flex-col items-center gap-1 rounded-2xl border-2 border-fuchsia-500 bg-fuchsia-950/95 px-3 py-1.5 font-mono text-xs text-fuchsia-50 shadow-2xl backdrop-blur">
@@ -89,18 +95,18 @@ function Switcher() {
             type="button"
             aria-label={`Previous ${firstAxis.key} variant`}
             onClick={() => cycle(-1)}
-            className={pill(false)}
+            className={pill()}
           >
             ←
           </button>
           <span className="font-bold tracking-wide">
-            {state[firstAxis.key]} ({selected?.name})
+            {state[firstAxis.key]} ({selected.name})
           </span>
           <button
             type="button"
             aria-label={`Next ${firstAxis.key} variant`}
             onClick={() => cycle(1)}
-            className={pill(false)}
+            className={pill()}
           >
             →
           </button>
@@ -109,44 +115,46 @@ function Switcher() {
             aria-label="Collapse the prototype bar"
             aria-expanded={true}
             onClick={() => setCollapsed(true)}
-            className={pill(false)}
+            className={pill()}
           >
             ▾
           </button>
         </div>
-        {otherGroups.map(({ key: groupKey, options }) => {
-          const current = options.find(
-            ({ value }) => value === state[groupKey],
-          );
-          return (
-            <div
-              key={groupKey}
-              role="group"
-              aria-label={groupKey}
-              className="flex flex-wrap items-center justify-center gap-1"
-            >
-              <span className="opacity-60">{groupKey}</span>
-              {options.map(({ value, name }) => (
-                <button
-                  key={String(value)}
-                  type="button"
-                  title={name}
-                  aria-pressed={state[groupKey] === value}
-                  onClick={() => setProto({ [groupKey]: value })}
-                  className={pill(state[groupKey] === value)}
-                >
-                  {String(value)}
-                </button>
-              ))}
-              {current && current.name !== String(current.value) && (
-                <span className="opacity-80">{current.name}</span>
-              )}
-            </div>
-          );
-        })}
+        {otherGroups.map((group) => (
+          <ChoiceRow key={group.key} group={group} state={state} />
+        ))}
         {/* extras: mount a child component here for session-specific controls.
             Read useProto().timings inside the child for a navigation readout. */}
       </div>
+    </div>
+  );
+}
+
+function ChoiceRow({ group, state }: { group: Group; state: Choices }) {
+  const { key, options } = group;
+  const current = selectedOption(group, state);
+  return (
+    <div
+      role="group"
+      aria-label={key}
+      className="flex flex-wrap items-center justify-center gap-1"
+    >
+      <span className="opacity-60">{key}</span>
+      {options.map((option) => (
+        <button
+          key={String(option.value)}
+          type="button"
+          title={option.name}
+          aria-pressed={current === option}
+          onClick={() => setProto({ [key]: option.value })}
+          className={pill(current === option)}
+        >
+          {String(option.value)}
+        </button>
+      ))}
+      {current.name !== String(current.value) && (
+        <span className="opacity-80">{current.name}</span>
+      )}
     </div>
   );
 }

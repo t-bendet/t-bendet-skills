@@ -61,14 +61,16 @@ directory:
 ln -s /path/to/t-bendet-skills/skills/batch-tickets .claude/skills/batch-tickets
 ```
 
-Symlink, do not copy: the skills link to `CONTRACT.md` and `scripts/` two levels above their own
-folder, which resolves through a symlink and breaks in a copy.
+Use `/t-bendet-skills:batch-tickets` in the plugin install or `/batch-tickets` with the symlink.
+Symlink each skill you use, including `batch-tickets` for a roadmap handoff. Bundled links resolve
+from the skill directory (`${CLAUDE_SKILL_DIR}`). The contract and checker live two levels up,
+so copying just a skill folder breaks those links. Guide paths resolve from the consuming repo.
 
 ## Development
 
 Run `node --test tests/*.test.mjs` with Node 22.18 or newer. The tests build temporary
-consumer repos from the setup templates and run the checker. No tracker access or package
-installation is needed.
+consumer repos from the setup templates and run the checker. They also exercise prototype URL
+choices and screenshot planning. No tracker access, browser or package installation is needed.
 
 ## License
 

@@ -71,7 +71,7 @@ with the standing tail. For the first slice introducing a new seam, insert the s
 **Blocked by:** <#n, or "nothing">
 
 - [ ] <criterion>
-- [ ] <FILL: the standing test criterion, matching the parent's bullet>
+- [ ] <Copy the standing test criterion from the parent.>
 - [ ] The roadmap's group <N> line "<quoted item line>" is removed<, and "<quoted fact>" is
       corrected to what shipped>.
 ```
@@ -104,9 +104,9 @@ The checklist is copied, not linked, so the ticket stands alone when its turn co
 ## Filing order
 
 1. Create or reuse the parent first, with the human ticket as its first sub-issue when the group has one.
-2. Slices as sub-issues, blockers before the slices they block.
-3. When the last items are taken, file the re-triage last, blocked by every slice.
-4. Blocking edges in a second pass, once every issue has a number.
+2. File slices as sub-issues, blockers before the slices they block.
+3. File closing re-triage only when taking the last items. Include earlier slices in its blockers.
+4. Add blocking edges in a second pass, once every issue has a number.
 
 Done when every slice body ends with its quoted roadmap line, the re-triage and any new-seam slice
 carry `Merge policy: stop at PR open`, and the parent lists every sub-issue.

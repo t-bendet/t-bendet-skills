@@ -28,7 +28,8 @@ the group guide for tickets quoting a roadmap line. `roadmap-batch` hands its is
 
 Run `scripts/check-contract.sh <repo> [skill...]` from the plugin root. With no skills it checks
 all three. Exit 0 means satisfied, 1 means gaps and 2 means invalid arguments. Keep the checker
-beside [its guide rules](scripts/check-contract.awk). Sections and operations are read outside
+beside the [Markdown reader](scripts/guides.awk) and [guide rules](scripts/check-contract.awk).
+Sections and operations are read outside
 fenced examples. Issue templates and `<FILL:` markers count inside fences too.
 
 ## Required names
@@ -38,20 +39,15 @@ in a sentence, or a bullet under `## Cloud sessions`, does not count. Sections a
 
 ### `docs/agents/issue-tracker.md`
 
-Shipping operations
+| Use | Operations |
+| --- | --- |
+| Shipping | **Read an issue**, **List issues**, **Comment on an issue**, **List a parent's sub-issues**, **List a ticket's blockers**, **Count open blockers**, **Watch CI**, **Merge a PR** |
+| Additional for roadmap filing | **Create an issue**, **Make an issue a sub-issue of a parent**, **Blocking** |
+| Optional overrides for GitHub defaults in `batch-tickets` | **Open a PR**, **Read PR state**, **Delete a branch** |
 
-- **Read an issue**, **List issues**, **Comment on an issue**
-- **List a parent's sub-issues**, **List a ticket's blockers**, **Count open blockers**
-- **Watch CI**
-- **Merge a PR**: either an auto-merge form, issued before the checks finish when protection
-  enforces every required job, or a direct form issued only once they are green.
-
-Roadmap filing also needs **Create an issue**, **Make an issue a sub-issue of a parent** and
-**Blocking**. List operations cover every page. The blocker list is authoritative when a summary
-count has yet to catch up.
-
-GitHub PR operations have defaults in `batch-tickets`. Use **Open a PR**, **Read PR state** and
-**Delete a branch** for overrides in other environments.
+List operations cover every page. The blocker list is authoritative when a summary count
+has yet to catch up. Choose one merge form. Auto-merge may be requested before green only
+when protection enforces every required job. Direct merge waits for green.
 
 Sections
 
@@ -81,22 +77,23 @@ lists them here too, one of which marks a feature. Every label named exists in t
 - `## Filing order`
 
 Two phrases are fixed, because `batch-tickets` matches them literally: a slice's last acceptance
-criterion **quotes the roadmap line** its PR removes, and a ticket to be reviewed by hand carries
-`Merge policy: stop at PR open`.
+criterion quotes the item as `The roadmap's group <N> line "<quoted item line>"`, and a ticket
+to be reviewed by hand carries `Merge policy: stop at PR open` on its own line.
 
 ### The roadmap file
 
 - `## How the roadmap is worked`, naming for each kind of open decision the skill that settles it,
-  and holding the **Closing re-triage** checklist as checkboxes or numbered items.
+  and holding the **Closing re-triage** checklist. Start a line with `**Closing re-triage.**`
+  and any introduction. Start the checkboxes or numbered items on the next nonblank line.
 - Numbered groups, lowest first. A group with an open decision carries a line starting
   `Human first:`; the line is removed or marked resolved when the decision lands.
 - `## Parked`: items no batch may take.
 
 ### `docs/agents/prototype-harness.md`
 
-- `## Install sites`: the prototype folder, and the layout, API-client, router and query-client
-  files the harness touches.
-- `## Query keys`: the route-pattern to query-key mapping for cold-cache comparisons.
+- `## Install sites` has a table with a backticked path for each of `Prototype folder`,
+  `Root layout`, `API client`, `Router` and `Query client`.
+- `## Query keys` maps a backticked route pattern in the first column to its query keys.
 - `## Screenshot run`: bullets starting `Dev origin:`, `Playwright resolves from:`, `Sign-in:` and
   `Output folder:`. A repo without Playwright or a sign-in says so, and what a prototype branch adds.
 - `## Lessons`: what earlier prototypes in this repo taught; empty until the first one closes.

@@ -12,8 +12,9 @@ queue. The order is fixed: filing depends on the interview, shipping depends on 
 
 ## Before you start
 
-The repo's facts live in its guides, per the [guide contract](../../CONTRACT.md). A missing guide or
-name stops the skill. Before filing, check the entire workflow, including the shipping guides,
+Resolve bundled links from `${CLAUDE_SKILL_DIR}` and [guide paths](../../CONTRACT.md) from
+the consuming repo. A missing guide or required name stops the skill. Before filing, check
+the entire workflow, including the shipping guides,
 with `"${CLAUDE_SKILL_DIR}/../../scripts/check-contract.sh" <repo> roadmap-batch`. Direct the
 user to `setup-t-bendet-skills` to fill gaps.
 
@@ -53,8 +54,8 @@ Then present, as numbered lists:
 - **Routed to a decision skill**: every item in a group whose `Human first:` line is open, and
   everything under "Parked". The roadmap's "How the roadmap is worked" section names the skill for
   that group; tell the user to run it, and keep those items out of this batch.
-- **Shared files**: each pair of candidates that touches the same file, which needs a blocking edge
-  or an agreed order. The roadmap file is exempt: every slice edits it.
+- **Shared files**: propose a blocking edge for each pair that touches the same file.
+  Exempt the roadmap file because every slice edits it.
 
 Identify the first slice introducing a new seam, if any, and flag it for review per the group
 guide. Include any parent and closing issue in the proposal. Iterate until the user approves
@@ -62,26 +63,27 @@ the items, order and associated issues. That approval is the permission to file.
 
 ## 3. Spec and file
 
-Follow **Filing order** in the group guide. Use its **Parent issue**, **Slice issue** and
-**Closing re-triage issue** templates. Reuse an existing parent for a partial group. Leave closing
-re-triage until the batch taking its last items.
+Follow **Filing order** in the group guide. Reuse the parent of a partial group and file
+closing re-triage only with the group's last items.
 
-1. Before creating each issue, use **List issues** across all pages and states. Reuse matches,
-   updating them only with the user's agreement. Report closed matches and keep them out of the
-   shipping queue.
-2. Draft at the agreed depth. Use domain vocabulary and the area's ADRs, with no file paths or code
-   snippets. Apply the guide's standing criteria and the review decisions from the proposal.
-   When approval was requested, wait for a yes on each draft before **Create an issue**.
-3. Use **Make an issue a sub-issue of a parent** for the group membership. Once all numbers are
-   known, apply **Blocking** in the agreed order, including shared-file pairs and the guide's
-   closing dependencies. Confirm each edge with **List a ticket's blockers**. Update the parent's
-   list and verify every issue has its intended labels.
+- Use **List issues** across all pages and states before creating an issue. Reuse matches,
+  updating them only with the user's agreement. Report closed matches and keep them out of the
+  shipping queue.
+- Draft at the agreed depth using the matching **Parent issue**, **Slice issue** or
+  **Closing re-triage issue** template. Use domain vocabulary and the area's ADRs, with no
+  file paths or code snippets. Apply the standing criteria and the approved review decisions.
+  When approval was requested, wait for a yes on each draft before **Create an issue**.
+- Use **Make an issue a sub-issue of a parent** for membership. Once all numbers are known,
+  apply **Blocking** for the approved dependencies, including shared files and closing
+  re-triage. Confirm edges with **List a ticket's blockers**, update the parent's list
+  and verify the labels.
 
 ## 4. Hand off
 
 Print the mapping of roadmap items to issues. Pass the open slices and any closing issue in
-approved order with the chosen policy to [batch-tickets](../batch-tickets/SKILL.md). Exclude the
-parent and human decision tickets.
+approved order with the chosen policy to [batch-tickets](../batch-tickets/SKILL.md).
+Invoke `t-bendet-skills:batch-tickets` in the plugin or `batch-tickets` for a standalone symlink.
+Exclude the parent and human decision tickets.
 
 Under `open`, the reviewer must land each blocker before its dependents can branch. Hand off
 only the currently unblocked issues. List the rest as deferred with their blockers and the

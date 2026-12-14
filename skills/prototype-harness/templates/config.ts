@@ -66,3 +66,36 @@ function normalize({ axes, toggles }: HarnessConfig) {
 }
 
 export const groups = normalize(config);
+export const switcherAttribute = "data-prototype-switcher";
+
+export const defaults = Object.fromEntries(
+  groups.map(({ key, options }) => [key, options[0].value]),
+) as Choices;
+
+export function readChoices(
+  read: (key: ChoiceKey) => unknown,
+  fallback: Choices = defaults,
+): Choices {
+  return Object.fromEntries(
+    groups.map(({ key, options }) => {
+      const raw = read(key);
+      const match = !["string", "boolean", "number"].includes(typeof raw)
+        ? undefined
+        : options.find(({ value }) => String(value) === String(raw));
+      return [key, match?.value ?? fallback[key]];
+    }),
+  ) as Choices;
+}
+
+export function initialChoices(params: URLSearchParams, saved: unknown) {
+  const record: Record<string, unknown> =
+    saved && typeof saved === "object" ? { ...saved } : {};
+  const session = readChoices((key) => record[key]);
+  return readChoices((key) => params.get(key), session);
+}
+
+export function writeChoices(params: URLSearchParams, choices: Choices) {
+  for (const { key } of groups) {
+    params.set(key, String(choices[key]));
+  }
+}
