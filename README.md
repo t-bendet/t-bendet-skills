@@ -22,8 +22,11 @@ the guides and the exact section and operation names the skills cite.
   its own setup skill. These skills use its `pr`, `to-spec` and `to-tickets` skills and its
   issue-tracker and triage-label guides.
 - `gh` for GitHub-tracked repos, and a CI workflow that runs on pull requests.
-- `prototype-harness` only: React, Vite, React Router middleware, TanStack Query, axios, Tailwind,
-  and Playwright for the screenshot matrix. A repo without that stack sets up the other skills alone.
+- `prototype-harness` needs React, Vite, TanStack Query, axios, Tailwind and React Router
+  middleware, plus Playwright for screenshots. The stable probe APIs start at 7.9.0.
+  Use Data Mode on 7.9.3 or later within v7 for the recommended setup.
+  See [router compatibility](skills/prototype-harness/SKILL.md#router-compatibility)
+  for other modes. Repos without this stack can set up the other skills alone.
 
 ## Install
 
@@ -37,6 +40,15 @@ claude plugin install t-bendet-skills@t-bendet --scope project
 
 The install also installs and enables `mattpocock-skills` from the `claude-plugins-official`
 marketplace at the same scope. Installed skills are named `t-bendet-skills:<name>`.
+
+### If Claude can't find `mattpocock-skills`
+
+Run `claude plugin marketplace list`. If `claude-plugins-official` is missing, run
+`claude plugin marketplace add anthropics/claude-plugins-official`. If it's listed but stale,
+run `claude plugin marketplace update claude-plugins-official`.
+
+Retry the project install above, then run `claude plugin list` in the repo. Check that both
+`t-bendet-skills@t-bendet` and `mattpocock-skills@claude-plugins-official` are enabled.
 
 ## Using it in a repo
 
@@ -70,7 +82,12 @@ so copying just a skill folder breaks those links. Guide paths resolve from the 
 
 Run `node --test tests/*.test.mjs` with Node 22.18 or newer. The tests build temporary
 consumer repos from the setup templates and run the checker. They also exercise prototype URL
-choices and screenshot planning. No tracker access, browser or package installation is needed.
+choices and screenshot planning. With `gh` installed, the pagination test runs the tracker
+command against a local HTTP server with dummy credentials. It skips locally without `gh`.
+CI requires `gh`. The Node suite needs no tracker access, browser or package installation.
+
+Pull requests also run the [switcher keyboard tests](tests/browser/README.md) in Chromium.
+The [skill evaluations](evals/README.md) use Claude quota and run only on explicit request.
 
 ## License
 

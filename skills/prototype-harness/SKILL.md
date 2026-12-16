@@ -13,6 +13,23 @@ Tailwind**. Resolve bundled links from `${CLAUDE_SKILL_DIR}`. Check the consumin
 Direct the user to `setup-t-bendet-skills` for missing names. The paths, lessons and names
 in `<angle brackets>` below come from the repo's `docs/agents/prototype-harness.md`.
 
+## Router compatibility
+
+React Router [stabilized](https://reactrouter.com/changelog#v790) `createContext` and
+`MiddlewareFunction` in 7.9.0. Prefer **Data Mode on 7.9.3 or later within v7**.
+[7.9.3](https://reactrouter.com/changelog#v793) fixed an initial-load 404 with middleware
+and no loaders. In a 7.9.2 trial the probes reported timings despite a 404.
+
+- In [v7 Data Mode](https://reactrouter.com/7.18.7/how-to/middleware#quick-start-data-mode),
+  root route `middleware` runs without a runtime flag. For typed `context` on
+  [7.9.1 or later](https://reactrouter.com/changelog#v791) within v7, augment
+  `react-router` with `interface Future { v8_middleware: true }` in a declaration file
+  that imports `"react-router"`.
+- In v7 Framework Mode, enable `future.v8_middleware: true` in `react-router.config.ts`
+  and adapt the example to the root route module's `clientMiddleware` export.
+- Declarative Mode has no route middleware. [v8](https://reactrouter.com/changelog#v800)
+  removed the flag and no longer needs the augmentation. It is outside the tested path.
+
 ## Copy and configure
 
 Read the guide's **Lessons** and ask whether the whole variant family is acceptable before
@@ -43,9 +60,10 @@ or browser storage. Vitest runs with `import.meta.env.DEV` enabled.
 - [ ] For latency, import `installPrototypeLatency` in the `<API client>`. Where the axios
       instance is created, call `installPrototypeLatency(instance)` under
       `if (import.meta.env.DEV)` once the instance exists.
-- [ ] For navigation measurements, import both probes in the `<router>`. Replace the root
-      middleware list with a development ternary, preserving the existing production list, with
-      `probeStart` first and `probeAfterUser` after the middleware that blocks the route commit:
+- [ ] For navigation measurements, import both probes in the `<router>`. In Data Mode,
+      use the current root list as `existingMiddleware` (use `[]` inline if absent).
+      Put `probeStart` first and `probeAfterUser` after the middleware to measure.
+      Keep the production list unchanged. This example measures the entire root list.
 
 ```tsx
 const rootRoute = {
@@ -65,10 +83,15 @@ For a purely visual prototype, keep the switcher and omit the two loading instal
 
 Take `latency.ts` when requests must stay pending long enough to compare: define a numeric
 `delay` toggle in milliseconds. It delays only requests through the axios instance.
-Use `navigation-probe.ts` for the whole navigation and the wait before loaders.
-After a client-side navigation, check that `proto().timings` has numeric `wait` and `total`
-values. Zero is valid. A missing value means the probe pair did not finish. Confirm the
-root middleware runs and check its order before comparing timings.
+
+`navigation-probe.ts` measures elapsed milliseconds from `probeStart`. `wait` ends on entry
+to `probeAfterUser`. `total` ends when `probeStart`’s `await next()` settles, including
+downstream work awaited on the way back. Neither measures React commit or paint.
+
+Save `const before = proto().timings`. Run one client-side navigation without overlapping
+fetchers, revalidations or other navigations. Confirm the intended view renders successfully.
+Require `proto().timings !== before` and numeric values with `0 ≤ wait ≤ total`.
+Discard failed, stale or incomplete runs and check root middleware placement before retrying.
 
 Define `cache: ["cold", "warm"]` for query removal. Without it the probes only measure.
 
@@ -110,7 +133,7 @@ one. A failed sign-in stops the run instead of retrying against a login rate lim
 - Start loading comparisons cold. A stale time plus hover or focus prefetches can resolve a
   revisited route in milliseconds, hiding the loading state.
 - Measure the middleware wait before trusting a streaming variant. A root middleware that awaits
-  a request before the route commits keeps a streaming variant from streaming.
+  a request before calling `next()` delays downstream loaders.
 - Hide development chrome in every screenshot, including the collapsed switcher and query tools.
 
 ## Cleanup

@@ -12,8 +12,9 @@ Repo facts for the `prototype-harness` skill. The skill holds the process and th
 | Router           | `<FILL: the file or files that define and attach the root route's middleware>`       |
 | Query client     | `<FILL: where it is created, and how the router file reaches it for probeAfterUser>` |
 
-<FILL: The middleware that blocks the route commit, which `probeAfterUser` follows; or that none
-does, so `probeAfterUser` goes last and `wait` reads about 0.>
+<FILL: Resolved React Router version and mode, root middleware list (empty if absent), any
+context typing or Framework Mode adaptation, and where probeAfterUser goes after the work
+being measured. Name a destination that renders successfully for an isolated client navigation.>
 
 <FILL: What bypasses the axios instance, such as a mock mode, and how to run without it: the
 latency toggle delays only requests through the instance. Delete when nothing does.>

@@ -1,0 +1,7 @@
+/* Keep this outside Tailwind layers so host button resets cannot hide focus. */
+button[data-prototype-switcher]:focus-visible,
+[data-prototype-switcher] button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px black;
+}

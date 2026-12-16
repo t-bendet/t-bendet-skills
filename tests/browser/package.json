@@ -1,0 +1,20 @@
+{
+  "name": "switcher-browser-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test --workers=1"
+  },
+  "dependencies": {
+    "@playwright/test": "1.66.0",
+    "@tailwindcss/postcss": "4.3.5",
+    "esbuild": "0.28.2",
+    "pngjs": "7.0.0",
+    "postcss": "8.5.35",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "7.18.7",
+    "tailwindcss": "4.3.5",
+    "tailwindcss3": "npm:tailwindcss@3.4.19"
+  }
+}

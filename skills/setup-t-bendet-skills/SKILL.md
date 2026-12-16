@@ -18,10 +18,15 @@ supplying only what the repo cannot show.
 - For tracker work, check for `docs/agents/issue-tracker.md` and, for roadmap work,
   `docs/agents/triage-labels.md`. If either needed guide is absent, ask the user to run the
   user-invoked `mattpocock-skills:setup-matt-pocock-skills` and wait for those guides.
-- `prototype-harness` has a stack prerequisite: the client's manifest shows React, Vite, React
-  Router 7, TanStack Query, axios and Tailwind. Check the root route for `middleware`, the router
-  for `createContext` and `MiddlewareFunction` support and the API client for an axios instance.
-  Name what is missing and leave the skill out. Stop if no skills remain.
+- For `prototype-harness`, verify React, Vite, TanStack Query, Tailwind and an axios instance.
+  Check the resolved `react-router` version and router setup against
+  [router compatibility](../prototype-harness/SKILL.md#router-compatibility).
+  Stable `createContext` and `MiddlewareFunction` require 7.9.0+. Recommend v7 Data Mode
+  from 7.9.3, with root `middleware` (an absent list starts empty) and no runtime flag.
+  Check the `Future` augmentation for context typing on v7 from 7.9.1. Framework Mode on v7 needs a
+  `clientMiddleware` adaptation and `future.v8_middleware: true`. Declarative Mode lacks
+  middleware. v8 removed the flag and is outside the tested path.
+  Name missing prerequisites and leave the skill out if unsupported. Stop if no skills remain.
 - Run [check-contract.sh](../../scripts/check-contract.sh) using
   `"${CLAUDE_SKILL_DIR}/../../scripts/check-contract.sh" <repo> <skills...>`.
   Pass each selected skill separately. Use both `MISSING` and `UNFILLED` lines as the gap list.
@@ -66,7 +71,7 @@ wait. Typical ones, by skill:
 - batch-tickets: the merge method, the after-merge check, each colliding rule.
 - roadmap-batch: where the roadmap lives, the feature type label, whether to create the missing
   labels.
-- prototype-harness: which middleware blocks the route commit, where the prototype folder goes,
+- prototype-harness: which root middleware to measure, if any, where the prototype folder goes,
   which package gains `@playwright/test` when none has it, the screenshot output folder.
 
 A user who delegates the answers gets your recommendations, printed back as the answers.
