@@ -204,7 +204,18 @@ test("unfilled markers in fenced commands and roadmap paths with spaces are repo
   assert.match(output, /UNFILLED Road Plan\.md:\d+:<FILL: item>/);
 });
 
-test("the closing ticket needs its own standalone review policy", (t) => {
+test("the closing policy can explain why the PR stays open", (t) => {
+  const { edit, check } = fixture(t);
+  edit(group, (text) =>
+    text.replace(
+      /^Merge policy: stop at PR open$/m,
+      "Merge policy: stop at PR open; review the remaining groups by hand.",
+    ),
+  );
+  check(0, "roadmap-batch");
+});
+
+test("the closing ticket needs its own review policy", (t) => {
   const { edit, check } = fixture(t);
   edit(group, (text) =>
     text.replace(
@@ -219,6 +230,23 @@ test("the slice criterion must quote the roadmap item", (t) => {
   const { edit, check } = fixture(t);
   edit(group, (text) => text.replace('"<quoted item line>"', '""'));
   assert.match(check(1, "roadmap-batch"), /criterion that quotes/);
+});
+
+test("the closing introduction may wrap before the checklist", (t) => {
+  const { write, check } = fixture(t);
+  write(
+    roadmap,
+    [
+      "## How the roadmap is worked",
+      "**Closing re-triage.** Previous groups used",
+      "[#42](https://example.com/42) and",
+      "[#43](https://example.com/43).",
+      "",
+      "1. Review remaining groups.",
+      "## Parked",
+    ].join("\n"),
+  );
+  check(0, "roadmap-batch");
 });
 
 test("only items in the closing checklist count", (t) => {
@@ -236,6 +264,8 @@ test("only items in the closing checklist count", (t) => {
   }
   for (const other of [
     "### Something else\n1. unrelated",
+    "**Other steps.**\n1. unrelated",
+    "- ordinary bullet\n1. unrelated",
     "\nNo checklist yet.\n\nTo install the app, do the following.\n\n1. Install Node.",
     "```md\n- [ ] example\n```",
     "```sh\ninstall\n```\n1. Install Node.",
@@ -254,6 +284,17 @@ test("a screenshot fact outside Screenshot run cannot satisfy the harness", (t) 
   );
   assert.match(check(1, "prototype-harness"), /Dev origin/);
   check(0, "batch-tickets");
+});
+
+test("a backticked route can have a qualifier in its cell", (t) => {
+  const { edit, check } = fixture(t);
+  edit(harness, (text) =>
+    text.replace(
+      /(## Query keys[^]*?\n)\| `.*$/m,
+      "$1| `*` with `case=<id>` | `caseKeys.detail(id)` |",
+    ),
+  );
+  check(0, "prototype-harness");
 });
 
 test("install sites and route patterns need paths in the right table cells", (t) => {

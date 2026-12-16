@@ -78,13 +78,15 @@ lists them here too, one of which marks a feature. Every label named exists in t
 
 Two phrases are fixed, because `batch-tickets` matches them literally: a slice's last acceptance
 criterion quotes the item as `The roadmap's group <N> line "<quoted item line>"`, and a ticket
-to be reviewed by hand carries `Merge policy: stop at PR open` on its own line.
+to be reviewed by hand starts a line or bullet with `Merge policy: stop at PR open`.
+An explanation may follow a semicolon on the same line.
 
 ### The roadmap file
 
 - `## How the roadmap is worked`, naming for each kind of open decision the skill that settles it,
   and holding the **Closing re-triage** checklist. Start a line with `**Closing re-triage.**`
-  and any introduction. Start the checkboxes or numbered items on the next nonblank line.
+  and any introduction. The introduction can wrap within one paragraph. Follow it
+  directly with checkboxes or numbered items, optionally separated by blank lines.
 - Numbered groups, lowest first. A group with an open decision carries a line starting
   `Human first:`; the line is removed or marked resolved when the decision lands.
 - `## Parked`: items no batch may take.
@@ -94,6 +96,7 @@ to be reviewed by hand carries `Merge policy: stop at PR open` on its own line.
 - `## Install sites` has a table with a backticked path for each of `Prototype folder`,
   `Root layout`, `API client`, `Router` and `Query client`.
 - `## Query keys` maps a backticked route pattern in the first column to its query keys.
+  A qualifier such as a search parameter may follow the pattern in that cell.
 - `## Screenshot run`: bullets starting `Dev origin:`, `Playwright resolves from:`, `Sign-in:` and
   `Output folder:`. A repo without Playwright or a sign-in says so, and what a prototype branch adds.
 - `## Lessons`: what earlier prototypes in this repo taught; empty until the first one closes.
