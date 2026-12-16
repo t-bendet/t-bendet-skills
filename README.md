@@ -38,6 +38,15 @@ claude plugin install t-bendet-skills@t-bendet --scope project
 The install also installs and enables `mattpocock-skills` from the `claude-plugins-official`
 marketplace at the same scope. Installed skills are named `t-bendet-skills:<name>`.
 
+### If Claude can't find `mattpocock-skills`
+
+Run `claude plugin marketplace list`. If `claude-plugins-official` is missing, run
+`claude plugin marketplace add anthropics/claude-plugins-official`. If it's listed but stale,
+run `claude plugin marketplace update claude-plugins-official`.
+
+Retry the project install above, then run `claude plugin list` in the repo. Check that both
+`t-bendet-skills@t-bendet` and `mattpocock-skills@claude-plugins-official` are enabled.
+
 ## Using it in a repo
 
 1. Run `setup-t-bendet-skills` in the repo. It writes the missing guides from templates and the
