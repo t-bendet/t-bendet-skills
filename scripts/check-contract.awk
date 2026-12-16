@@ -82,7 +82,7 @@ function group(file,    sections, examples, location, slice, closing) {
     slice = section(file, sections, "Slice issue") examples["Slice issue"]
     closing = section(file, sections, "Closing re-triage issue") examples["Closing re-triage issue"]
     section(file, sections, "Filing order")
-    if (closing !~ /\n *([-*+] +)?Merge policy: stop at PR open\n/)
+    if (closing !~ /\n *([-*+] +)?Merge policy: stop at PR open(; +[^\n]+)?\n/)
         fail(file ": ## Closing re-triage issue: phrase 'Merge policy: stop at PR open'")
     if (slice !~ /\n *([-*+] +(\[[ xX]\] +)?|[0-9]+\. +)?The roadmap's group [^\n]+ line "[^"\n]+"/)
         fail(file ": ## Slice issue: the criterion that quotes the roadmap line")
@@ -92,13 +92,28 @@ function group(file,    sections, examples, location, slice, closing) {
         fail(file ": a backticked roadmap path under ## Roadmap file")
 }
 
+function starts_checklist(rest,    lines, n, i, line, paragraphEnded) {
+    n = split(rest, lines, "\n")
+    # Only the introductory paragraph can wrap. Stop at other Markdown blocks.
+    for (i = 1; i <= n; i++) {
+        line = lines[i]
+        if (line == "") {
+            paragraphEnded = 1
+            continue
+        }
+        if (line ~ /^ *([-*+] +\[[ xX]\]|[0-9]+\.) +[^ ]/) return 1
+        if (paragraphEnded || line ~ /^ *(#|\*\*|~~~|```|[-*+] +|[0-9]+\.|>|[|])/) return 0
+    }
+    return 0
+}
+
 function check_roadmap(file,    sections, body, heading) {
     if (!guide(file, sections)) return
     body = section(file, sections, "How the roadmap is worked")
     section(file, sections, "Parked")
     if (!match(body, /\n\*\*Closing re-triage[.:]?\*\*[^\n]*\n/))
         fail(file ": the **Closing re-triage** checklist")
-    else if (substr(body, RSTART + RLENGTH) !~ /^\n* *([-*+] +\[[ xX]\]|[0-9]+\.) +[^ \n]/)
+    else if (!starts_checklist(substr(body, RSTART + RLENGTH)))
         fail(file ": the **Closing re-triage** checklist items (checkboxes or a numbered list)")
 
     for (heading in sections)
@@ -117,7 +132,7 @@ function harness(file,    sections, sites, keys, shots) {
     site(file, sites, "API client")
     site(file, sites, "Router")
     site(file, sites, "Query client")
-    if (keys !~ /\n\| *`[^`\n]+` *\|/) fail(file ": ## Query keys: a route-pattern row")
+    if (keys !~ /\n\| *`[^`\n]+`( +[^|\n]*)?\|/) fail(file ": ## Query keys: a route-pattern row")
     fact(file, shots, "Dev origin")
     fact(file, shots, "Playwright resolves from")
     fact(file, shots, "Sign-in")
