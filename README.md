@@ -22,8 +22,11 @@ the guides and the exact section and operation names the skills cite.
   its own setup skill. These skills use its `pr`, `to-spec` and `to-tickets` skills and its
   issue-tracker and triage-label guides.
 - `gh` for GitHub-tracked repos, and a CI workflow that runs on pull requests.
-- `prototype-harness` only: React, Vite, React Router middleware, TanStack Query, axios, Tailwind,
-  and Playwright for the screenshot matrix. A repo without that stack sets up the other skills alone.
+- `prototype-harness` needs React, Vite, TanStack Query, axios, Tailwind and React Router
+  middleware, plus Playwright for screenshots. The stable probe APIs start at 7.9.0.
+  Use Data Mode on 7.9.3 or later within v7 for the recommended setup.
+  See [router compatibility](skills/prototype-harness/SKILL.md#router-compatibility)
+  for other modes. Repos without this stack can set up the other skills alone.
 
 ## Install
 
