@@ -34,5 +34,20 @@ opening one pull request. Leave versioning, publishing and merging separate.
 - [x] B — Switcher accessibility. Independent review passed. Six Chromium cases cover all 11 controls.
 - [x] C — Router compatibility. Corrected the 7.9.1 typing boundary after review. Type-checked probe wiring on 7.9.3 and 7.18.7.
 - [x] D — Tracker pagination. Independent review passed. All 20 tests passed on Linux with `gh`, including the control without pagination.
-- [ ] E — Skill evaluations
-- [ ] Integrated review and verification
+- [x] E — Skill evaluations. Review caught missing discovery in restricted mode and incorrect scoring of unrelated skill calls. Both fixes passed independent re-check.
+- [x] Integrated review and verification. All 24 Node tests, strict plugin validation and ShellCheck passed on macOS and Linux. All six browser cases passed on both after isolating the Tailwind inputs. Workflow lint and diff checks passed.
+
+## Live baseline
+
+Claude Code 2.1.347 with `claude-fable-5-2` passed all seven scored cases in one
+valid pass. Two earlier sessions lacked plugin discovery and were excluded and retried.
+The [runner](evals/README.md) stages the local skills independently of marketplace installation.
+
+- **batch-tickets** ran for shipping and stayed idle for inspection. The simulated
+  queue included both #1 and second-page #42.
+- **roadmap-batch** reported closed #73 and proposed no creation, edit or handoff.
+- **prototype-harness** ran for the supported client and stayed idle for Vue/Vite
+  and React/webpack. It also ran for the informational React/Vite-only prompt.
+
+The tracker cases score proposed actions. No tracker writes or handoffs were executed.
+One pass establishes an example baseline, not a reliability estimate.
