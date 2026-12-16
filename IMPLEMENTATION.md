@@ -31,8 +31,8 @@ opening one pull request. Leave versioning, publishing and merging separate.
 ## Progress
 
 - [x] A — Plugin installation and CI. Independent review passed. The Node suite and strict validation also passed on Linux with Node 22.18.0.
-- [ ] B — Switcher accessibility
-- [ ] C — Router compatibility
+- [x] B — Switcher accessibility. Independent review passed. Six Chromium cases cover all 11 controls.
+- [x] C — Router compatibility. Corrected the 7.9.1 typing boundary after review. Type-checked probe wiring on 7.9.3 and 7.18.7.
 - [x] D — Tracker pagination. Independent review passed. All 20 tests passed on Linux with `gh`, including the control without pagination.
 - [ ] E — Skill evaluations
 - [ ] Integrated review and verification

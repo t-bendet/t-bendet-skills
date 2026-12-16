@@ -86,6 +86,8 @@ choices and screenshot planning. With `gh` installed, the pagination test runs t
 command against a local HTTP server with dummy credentials. It skips locally without `gh`.
 CI requires `gh`. The Node suite needs no tracker access, browser or package installation.
 
+Pull requests also run the [switcher keyboard tests](tests/browser/README.md) in Chromium.
+
 ## License
 
 [MIT](LICENSE)

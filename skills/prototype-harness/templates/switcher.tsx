@@ -6,7 +6,7 @@ import "./switcher.css";
 
 const marker = { [switcherAttribute]: "" };
 const pill = (active = false) =>
-  `prototype-control rounded-full px-2 py-1 hover:bg-fuchsia-800 ` +
+  `rounded-full px-2 py-1 hover:bg-fuchsia-800 ` +
   (active ? "bg-fuchsia-500 text-fuchsia-950" : "");
 const [firstAxis, ...otherGroups] = groups;
 const ownsArrowKeys =
@@ -85,7 +85,7 @@ function Switcher() {
         aria-expanded={false}
         ref={focusAfterToggle}
         onClick={toggle}
-        className="prototype-control fixed right-3 bottom-3 z-[100] rounded-full border-2 border-fuchsia-500 bg-fuchsia-950/95 px-3 py-1.5 font-mono text-xs text-fuchsia-50 shadow-2xl"
+        className="fixed right-3 bottom-3 z-[100] rounded-full border-2 border-fuchsia-500 bg-fuchsia-950/95 px-3 py-1.5 font-mono text-xs text-fuchsia-50 shadow-2xl"
       >
         proto {state[firstAxis.key]}
       </button>
