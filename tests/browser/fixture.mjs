@@ -32,9 +32,15 @@ export const cases = {
   "v4 base": [v4(), v4Input, `@layer base { ${reset} }`],
 };
 
+// Give each host its own PostCSS source and reuse its CSS on both backgrounds.
+const styles = new Map();
+for (const [name, [plugin, input, rule]] of Object.entries(cases)) {
+  const { css } = await postcss([plugin]).process(input + rule, { from: name + ".css" });
+  styles.set(name, css);
+}
+
 export async function mount(page, name, background) {
-  const [plugin, input, rule] = cases[name];
-  const { css } = await postcss([plugin]).process(input + rule, { from: "host.css" });
+  const css = styles.get(name);
   await page.route("http://fixture.test/", route => route.fulfill({
     contentType: "text/html",
     body: `<!doctype html><style>${css}</style><body style="background:${background}">
