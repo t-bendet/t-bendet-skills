@@ -21,7 +21,8 @@ React Router [stabilized](https://reactrouter.com/changelog#v790) `createContext
 and no loaders. In a 7.9.2 trial the probes reported timings despite a 404.
 
 - In [v7 Data Mode](https://reactrouter.com/7.18.7/how-to/middleware#quick-start-data-mode),
-  root route `middleware` runs without a runtime flag. For typed `context`, augment
+  root route `middleware` runs without a runtime flag. For typed `context` on
+  [7.9.1 or later](https://reactrouter.com/changelog#v791) within v7, augment
   `react-router` with `interface Future { v8_middleware: true }` in a declaration file
   that imports `"react-router"`.
 - In v7 Framework Mode, enable `future.v8_middleware: true` in `react-router.config.ts`
@@ -89,7 +90,7 @@ downstream work awaited on the way back. Neither measures React commit or paint.
 
 Save `const before = proto().timings`. Run one client-side navigation without overlapping
 fetchers, revalidations or other navigations. Confirm the intended view renders successfully.
-Require `proto().timings !== before` and numeric `wait` and `total` (zero is valid).
+Require `proto().timings !== before` and numeric values with `0 ≤ wait ≤ total`.
 Discard failed, stale or incomplete runs and check root middleware placement before retrying.
 
 Define `cache: ["cold", "warm"]` for query removal. Without it the probes only measure.

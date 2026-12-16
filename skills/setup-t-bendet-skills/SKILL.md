@@ -23,7 +23,7 @@ supplying only what the repo cannot show.
   [router compatibility](../prototype-harness/SKILL.md#router-compatibility).
   Stable `createContext` and `MiddlewareFunction` require 7.9.0+. Recommend v7 Data Mode
   from 7.9.3, with root `middleware` (an absent list starts empty) and no runtime flag.
-  Check the `Future` augmentation for context typing. Framework Mode on v7 needs a
+  Check the `Future` augmentation for context typing on v7 from 7.9.1. Framework Mode on v7 needs a
   `clientMiddleware` adaptation and `future.v8_middleware: true`. Declarative Mode lacks
   middleware. v8 removed the flag and is outside the tested path.
   Name missing prerequisites and leave the skill out if unsupported. Stop if no skills remain.
