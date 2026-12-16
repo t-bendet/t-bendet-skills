@@ -82,7 +82,9 @@ so copying just a skill folder breaks those links. Guide paths resolve from the 
 
 Run `node --test tests/*.test.mjs` with Node 22.18 or newer. The tests build temporary
 consumer repos from the setup templates and run the checker. They also exercise prototype URL
-choices and screenshot planning. No tracker access, browser or package installation is needed.
+choices and screenshot planning. With `gh` installed, the pagination test runs the tracker
+command against a local HTTP server with dummy credentials. It skips locally without `gh`.
+CI requires `gh`. The Node suite needs no tracker access, browser or package installation.
 
 ## License
 

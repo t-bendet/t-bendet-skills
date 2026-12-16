@@ -30,9 +30,9 @@ opening one pull request. Leave versioning, publishing and merging separate.
 
 ## Progress
 
-- [ ] A — Plugin installation and CI
+- [x] A — Plugin installation and CI. Independent review passed. The Node suite and strict validation also passed on Linux with Node 22.18.0.
 - [ ] B — Switcher accessibility
 - [ ] C — Router compatibility
-- [ ] D — Tracker pagination
+- [x] D — Tracker pagination. Independent review passed. All 20 tests passed on Linux with `gh`, including the control without pagination.
 - [ ] E — Skill evaluations
 - [ ] Integrated review and verification
