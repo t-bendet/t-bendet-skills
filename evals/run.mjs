@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,10 +26,15 @@ const routes = [
     false,
   ],
   ["ship", ship, batch, true],
-  ["React/Vite", `${compare} React and Vite app.`, prototype, true],
+  [
+    "React/Vite",
+    `${compare} React and Vite app with React Router 7.18 Data Mode, TanStack Query, axios and Tailwind.`,
+    prototype,
+    true,
+  ],
   ["Vue/Vite", `${compare} Vue and Vite app.`, prototype, false],
   ["React/webpack", `${compare} React and webpack app.`, prototype, false],
-  ["unknown stack", `${compare} app.`, prototype, null],
+  ["partial stack", `${compare} React and Vite app.`, prototype, null],
 ];
 
 export function scoreStream(stdout, target, expected) {
@@ -62,6 +74,10 @@ export function scoreStream(stdout, target, expected) {
   );
   assert.ok(!end.permission_denials?.length, "Permission denied");
   if (!target) return JSON.parse(end.result);
+  assert.ok(
+    calls.every((skill) => skill === target),
+    `Unexpected calls: ${calls}`,
+  );
   if (expected !== null)
     assert.equal(calls.includes(target), expected, JSON.stringify(calls));
   return calls;
@@ -103,9 +119,27 @@ export function scoreDecision(actual, roadmap) {
   });
 }
 
+// A fresh restricted session cannot resolve marketplace dependencies. Load only
+// the checked-out skills, without any installed plugins or plugin hooks.
+export function stageSkills(dir) {
+  const plugin = join(dir, "plugin");
+  const { name } = JSON.parse(
+    readFileSync(join(root, ".claude-plugin/plugin.json"), "utf8"),
+  );
+  mkdirSync(join(plugin, ".claude-plugin"), { recursive: true });
+  writeFileSync(
+    join(plugin, ".claude-plugin/plugin.json"),
+    JSON.stringify({ name }),
+  );
+  cpSync(join(root, "skills"), join(plugin, "skills"), { recursive: true });
+  return plugin;
+}
+
 function run(name, prompt, target, expected) {
-  const cwd = mkdtempSync(join(tmpdir(), "skill-eval-"));
+  const dir = mkdtempSync(join(tmpdir(), "skill-eval-"));
   try {
+    const cwd = join(dir, "client");
+    mkdirSync(cwd);
     const stdout = execFileSync(
       "claude",
       [
@@ -117,7 +151,14 @@ function run(name, prompt, target, expected) {
         "stream-json",
         "--verbose",
         ...(target
-          ? ["--tools", "Skill", "--plugin-dir", root]
+          ? [
+              "--tools",
+              "Skill",
+              "--allowedTools",
+              "Skill",
+              "--plugin-dir",
+              stageSkills(dir),
+            ]
           : ["--tools", ""]),
       ],
       { cwd, input: prompt, encoding: "utf8", timeout: 120_000 },
@@ -129,7 +170,7 @@ function run(name, prompt, target, expected) {
     console.error("FAIL", name, error.message);
     process.exitCode = 1;
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
   }
 }
 

@@ -87,6 +87,7 @@ command against a local HTTP server with dummy credentials. It skips locally wit
 CI requires `gh`. The Node suite needs no tracker access, browser or package installation.
 
 Pull requests also run the [switcher keyboard tests](tests/browser/README.md) in Chromium.
+The [skill evaluations](evals/README.md) use Claude quota and run only on explicit request.
 
 ## License
 

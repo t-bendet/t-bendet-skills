@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decision, scoreDecision, scoreStream } from "../evals/run.mjs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  decision,
+  scoreDecision,
+  scoreStream,
+  stageSkills,
+} from "../evals/run.mjs";
 
 const target = "t-bendet-skills:prototype-harness";
 const init = {
@@ -18,6 +26,25 @@ const call = {
   },
 };
 
+test("restricted discovery uses local skills without marketplace dependencies", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "stage-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const plugin = stageSkills(dir);
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(plugin, ".claude-plugin/plugin.json"))),
+    {
+      name: "t-bendet-skills",
+    },
+  );
+  for (const skill of ["prototype-harness", "batch-tickets"]) {
+    const file = `skills/${skill}/SKILL.md`;
+    assert.deepEqual(
+      readFileSync(join(plugin, file)),
+      readFileSync(new URL("../" + file, import.meta.url)),
+    );
+  }
+});
+
 test("routing scores actual namespaced calls, not mentions", () => {
   const idle = stream(init, { ...end, result: target });
   const active = stream(init, call, end);
@@ -26,6 +53,14 @@ test("routing scores actual namespaced calls, not mentions", () => {
   assert.throws(() => scoreStream(idle, target, true));
   assert.throws(() => scoreStream(active, target, false));
   for (const output of [idle, active]) scoreStream(output, target, null);
+  const sibling = "t-bendet-skills:batch-tickets";
+  const both = { ...init, skills: [target, sibling] };
+  const other = structuredClone(call);
+  other.message.content[0].input.skill = sibling;
+  assert.throws(() => scoreStream(stream(both, other, end), target, false));
+  assert.throws(() =>
+    scoreStream(stream(both, call, other, end), target, true),
+  );
 });
 
 test("missing discovery, errors and truncated output cannot pass negatives", () => {
